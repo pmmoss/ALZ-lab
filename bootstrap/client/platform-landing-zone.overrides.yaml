@@ -1,0 +1,11 @@
+# CLIENT overrides for platform-landing-zone.yaml. Start from the Bicep starter v2.5.0
+# examples/platform-landing-zone.yaml and set these keys (runbook step C4 does this with a script).
+# Copy result to platform-landing-zone.local.yaml (git-ignored).
+
+starter_locations: ["eastus2"]          # one region; also remove region 2 from the generated .bicepparam files (runbook D2)
+
+management_group_id_prefix: ""          # or "<prefix>-" if the client wants prefixed IDs (checklist 4.11)
+management_group_int_root_id: "alz"
+management_group_int_root_name: "Azure Landing Zones"
+
+network_type: "hubNetworking"           # hub-spoke; cost settings are edited after bootstrap (runbook D2)

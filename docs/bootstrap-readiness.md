@@ -102,7 +102,7 @@ The bootstrap creates in GitHub: the main repo, a separate templates repo (`use_
 
 | ID | Decision | Options | Recommendation |
 |---|---|---|---|
-| **D1** | Standing **Landing Zone Management Owner at root `/`** for the pipeline identities (Bicep default) | (a) Accept: Microsoft's default; the client approves it explicitly (checklist 1.3) and it is recorded as an exception to "nothing at Tenant Root". (b) Set `bicep_tenant_role_assignment_enabled: false` and rely on Owner at the intermediate root. | **Test (b) in the lab first.** If management group + policy deployments succeed, use (b). Otherwise (a), with client sign-off. Either way, the bootstrap engineer still needs UAA at `/` temporarily. |
+| **D1** | Standing **Landing Zone Management Owner at root `/`** for the pipeline identities (Bicep default) | (a) Accept: Microsoft's default; the client approves it explicitly (checklist 1.3) and it is recorded as an exception to "nothing at Tenant Root". (b) Set `bicep_tenant_role_assignment_enabled: false` and rely on Owner at the intermediate root. | **Test (b) in the lab first** (kit and results table: `lab/d1/README.md`). If management group + policy deployments succeed, use (b). Otherwise (a), with client sign-off. Either way, the bootstrap engineer still needs UAA at `/` temporarily. |
 | **D2** | Runners | See §7a | **Decided 2026-11-30: GitHub-hosted** for the platform pipeline. How agents reach private Foundry is decided after checklist 4.4 (§7a) |
 | **D3** | Identity/Security subscription IDs | Reuse Management (no new subs) or provide separate ones | Reuse Management; prove in the lab |
 
@@ -130,6 +130,14 @@ Priorities: **30-day go-live**, then cost, then ease of operation. Defaults belo
 3. **Not B for Phase 1.** It costs most of the platform budget, adds the most failure points on the critical path and leaves the client a long-lived token to manage.
 
 Rehearse A in the lab with the same pinned versions (go/no-go, §8).
+
+## 7b. Notes from the lab run (2026-11-30)
+
+- The approval gate is a **GitHub team only**: the bootstrap sets the team as reviewer on the apply environment. If `apply_approval_team_creation_enabled: false`, then `existing_team_name` is required, otherwise the plan fails. The client run keeps team creation on.
+- The plan builds about 441 resources (mostly GitHub files and settings) in about 3.5 minutes. `Deploy-Accelerator` downloads Terraform itself.
+- **Telemetry:** the bootstrap includes an AVM telemetry resource that sends Microsoft the tenant and subscription IDs. Tell the client, and offer the opt-out if they want it.
+- The Bicep starter's hub defaults are expensive (Firewall Standard, DDoS plan, VPN and ExpressRoute gateways, Bastion Standard, two regions, 365-day retention). Change them before the first deploy: runbook section D.
+- Step-by-step for the client run: `docs/bootstrap-runbook.md`.
 
 ## 8. Go / no-go for bootstrap day
 

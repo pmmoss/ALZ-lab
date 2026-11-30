@@ -1,0 +1,39 @@
+---
+# CLIENT bootstrap inputs (ALZ accelerator, Bicep + GitHub). Pinned: ALZ module 7.1.5,
+# bootstrap modules v7.3.2, Bicep starter v2.5.0 (latest on 2026-11-30; plan-stage run checked in lab).
+# Copy to inputs.local.yaml (git-ignored) and fill from docs/bootstrap-workbook.xlsx, sheet "Inputs".
+# Never commit real values.
+
+bootstrap_location: "eastus2"                       # checklist 4.1
+
+root_parent_management_group_id: ""                # Tenant Root Group; intermediate root created under it
+
+subscription_ids:
+  management: "<management-subscription-id>"        # checklist 2.1
+  identity: "<management-subscription-id>"          # D3: reuse Management
+  connectivity: "<connectivity-subscription-id>"    # checklist 2.1
+  security: "<management-subscription-id>"          # D3: reuse Management
+
+bootstrap_subscription_id: "<management-subscription-id>"
+
+service_name: "<prefix>"                            # checklist 4.11, e.g. alz
+environment_name: "mgmt"
+postfix_number: 1
+
+use_self_hosted_runners: false                      # D2: GitHub-hosted
+use_private_networking: false
+
+github_personal_access_token: ""                    # never here: TF_VAR_github_personal_access_token
+github_organization_name: "<client-github-org>"     # checklist 3.1
+# github_organization_domain_name: "<name>.ghe.com" # only if checklist 3.2 says ghe.com
+apply_approvers: ["<github-username-1>", "<github-username-2>"]   # checklist 3.5 (usernames, not emails)
+# apply_approval_team_creation_enabled: true        # default; we are org owner on the day (3.3)
+
+# D1: Microsoft default (Landing Zone Management Owner at "/" for plan/apply identities).
+# Client approved in checklist 1.3. Set false only after the lab test in lab/d1 passes.
+bicep_tenant_role_assignment_enabled: true
+
+# Basic Inputs (do not modify)
+iac_type: "bicep"
+bootstrap_module_name: "alz_github"
+starter_module_name: "platform_landing_zone"

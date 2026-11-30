@@ -375,6 +375,10 @@ Consequence: **Cloudflare configuration needs its own approach**, because Bicep 
 
 **Decision: a** (2026-11-30).
 
+### 13.17a Microsoft accelerator vs our SMB-IaC
+
+**Decision (2026-11-30, consultant):** use the **Microsoft ALZ IaC accelerator (Bicep)**, not our internal SMB-IaC. The client wants to own all the code in its own GitHub Enterprise, while SMB-IaC is built for a partner to control client deployments from the partner's org. SMB-IaC may serve as a reference (its Foundry module, its runbooks), but nothing is deployed from it. SMB-IaC's bootstrap also puts its deploy identity at `/`, so it would not avoid D1.
+
 ### 13.18 Indicative platform run-rate
 
 Fixed monthly charges for shared platform services only (before workloads, data processing, log ingestion or tokens). Approximate; confirm in the pricing calculator.

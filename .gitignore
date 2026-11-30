@@ -14,3 +14,8 @@
 # OS
 .DS_Store
 ~$*.docx
+
+# Lab check snapshots (contain IDs)
+lab/**/.out/
+# Bootstrap output (Terraform state, plan logs)
+bootstrap/**/.out/
