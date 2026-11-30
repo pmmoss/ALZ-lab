@@ -1,0 +1,29 @@
+# foundry-lz
+
+Codename for a client engagement: Azure platform landing zone, subscription vending, Microsoft Foundry workloads, and public workloads fronted by Cloudflare. The client is not named in this repo.
+
+## Status
+
+Discovery. Client has not granted access yet. The final IaC repo will live in the client's GitHub Enterprise org; add it as `origin` when access arrives, then rename the parent folder `~/repos/foundry-lz-client` to the client's GitHub org name.
+
+## Where things are
+
+- `docs/discovery.md` — discovery record: every question, answer, provenance, decision with pros/cons (§13), conflicts and exceptions. Source of truth for requirements.
+- `docs/client-request-pack.md` — consolidated ask to the client (access, Entra objects, IDs, tiered questions). `client-request-pack.docx` is generated from it: `pandoc docs/client-request-pack.md -o docs/client-request-pack.docx`.
+
+## Decisions (lasting)
+
+- Priorities: cost first, ease of operation second. Security overrides cost only for monitoring (Sentinel at launch, 90-day retention, paid Defender plans on prod).
+- **Bicep** for the landing zone (Azure Landing Zones IaC Accelerator, Bicep/AVM) and subscription vending (AVM `avm/ptn/lz/sub-vending`). Parameterize the accelerator; never hand-write tenant-root IaC. Pin versions.
+- **Terraform only for Cloudflare** (tunnel, DNS, WAF, Access, Logpush), separate workflow in this repo, state in the Management subscription.
+- Billing is **CSP through another partner**: the partner creates subscriptions; our pipeline configures them (sub-vending with subscription creation off).
+- Existing **Fabric subscription stays at Tenant Root Group** and is out of scope. Never assign policy or RBAC at Tenant Root Group; never include the Fabric subscription in placement.
+- **Delivery model: hand off.** We build and test the code in the client's GitHub Enterprise org; the client's team deploys with their own privileged access, following our runbook. We hold read-only Azure access and repo write only. Test changes in a synthetic lab tenant, never in the client's tenant.
+- One region, hub-spoke, Azure Firewall Basic, no DDoS Network Protection (Cloudflare is the edge), Cloudflare Tunnel for public apps.
+
+## Rules
+
+- Never commit tenant IDs, subscription IDs, billing IDs, object IDs, API tokens or customer data. Use placeholders in docs and parameter files; real values come from pipeline variables or Key Vault.
+- Run what-if before any `az deployment ... create`.
+- Lab and demo data is synthetic. Never present it as customer evidence.
+- Open blocker: exception `pre-engagement-tenant-assessment-required` in `docs/discovery.md`. Don't generate the design until it's cleared.

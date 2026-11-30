@@ -1,0 +1,16 @@
+# Secrets and local state
+.env
+*.local.*
+*.secrets.*
+
+# Terraform (Cloudflare config)
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.example.tfvars
+.terraform.lock.hcl.bak
+
+# OS
+.DS_Store
+~$*.docx
