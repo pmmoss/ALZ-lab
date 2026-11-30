@@ -55,7 +55,7 @@ Legend for each answer: **Provenance** = asked / inferred / defaulted / customer
 
 | # | Question | Why it matters | Answer |
 |---|---|---|---|
-| V1 | Billing agreement: EA / MCA / CSP? Who holds the billing role? | Automated subscription creation needs billing-scope rights; CSP customers often cannot delegate them. | **CSP through another partner** (not us). *Asked, high.* → conflict `CSP_VENDING_PERMISSIONS` raised and resolved (see Conflicts log). |
+| V1 | Billing agreement: EA / MCA / CSP? Who holds the billing role? | Automated subscription creation needs billing-scope rights; CSP customers often cannot delegate them. | **CSP through us** (revised 2026-11-30; earlier answer was "another partner"). Subscriptions for Phase 1 are **already provisioned**. We can create further subscriptions ourselves, so automated vending (option A) is possible in Phase 2. *Asked, high.* |
 | V2 | How are subscriptions requested today, and where should requests come from (GitHub issue form, ServiceNow, Azure DevOps, portal)? | Front door for the vending pipeline. | |
 | V3 | Subscription unit: one per workload per environment (dev/test/prod)? | CAF default; affects count and quota. | |
 | V4 | Product lines to offer at launch. Proposed: **Foundry-Corp** (private, no internet ingress), **Public-Cloudflare** (Online, ingress only from Cloudflare), **Sandbox** (spend cap, no peering). Others? | Each product line = a parameter preset in the vending module. | |
@@ -92,6 +92,8 @@ Legend for each answer: **Provenance** = asked / inferred / defaulted / customer
 | F9 | Chargeback for tokens: per subscription is enough, or per team/app through APIM? | Shared hub needs APIM token metering; per-subscription gets it from Cost Management. | |
 
 ## 7. Public workloads through Cloudflare
+
+> **Deferred to Phase 2** (2026-11-30). Cloudflare is out of scope for the first implementation. Questions below stay open for Phase 2.
 
 | # | Question | Why it matters | Answer |
 |---|---|---|---|
@@ -241,7 +243,7 @@ What that means for the build:
 | B. Manual subscription creation + automated post-creation pipeline | Works for CSP, where billing rights can't be delegated | One manual step per request |
 | C. Self-service portal (ServiceNow / custom app) | Nicest for requesters | Most build and maintenance effort; not justified at low volume |
 
-~~**Recommendation: A** (or **B** if billing is CSP).~~ → **Decision: B** (2026-11-30). Billing is CSP through another partner, so only that partner can create subscriptions.
+~~**Recommendation: A** (or **B** if billing is CSP).~~ → ~~**Decision: B**~~ → **Revised (2026-11-30): we are the CSP partner.** Phase 1 uses subscriptions already provisioned. In Phase 2 we can create subscriptions ourselves (Partner Center / Microsoft Partner Agreement API), so option A — fully automated vending — becomes possible. The original option-B reasoning is kept below for reference.
 
 How it works:
 
@@ -453,15 +455,54 @@ Setup checklist (we create these; nothing here touches the client):
 | L3 | Three subscriptions: Management, Connectivity, one workload | Mirror the client's layout, including "partner creates, pipeline configures" | Add one extra subscription at Tenant Root to stand in for the Fabric subscription and prove it stays untouched |
 | L4 | Entra ID P2 (trial is fine) | Test PIM and Conditional Access exclusions | 30-day trials expire; time the tests |
 | L5 | GitHub organization for the lab | Run the accelerator bootstrap end to end (repos, environments, OIDC, runners) | GitHub Enterprise trial if we need runner groups or Enterprise Managed Users behaviour |
-| L6 | Cloudflare account + a cheap test domain | Test Tunnel, DNS, Access, WAF and the Terraform config | Free plan covers Tunnel and Access; managed WAF rules need a paid plan, so test those on a single month of Pro if needed |
+| L6 | *(Phase 2)* Cloudflare account + a cheap test domain | Test Tunnel, DNS, Access, WAF and the Terraform config | Free plan covers Tunnel and Access; managed WAF rules need a paid plan, so test those on a single month of Pro if needed |
 | L7 | Foundry model quota in the client's region | Confirm the chosen models deploy and the agent subnet works behind Firewall Basic | Depends on client answer 1.1 (region) |
 | L8 | Cost guardrails | Firewall, Sentinel and Defender run up cost | Budget with alerts on every lab subscription; tear down the hub and firewall between test runs |
+
+## Delivery phases
+
+**Decision (2026-11-30):** to hit first production agents within 30 days, split delivery. Resolves `TIMELINE_BROWNFIELD`. **Cloudflare is out of scope for Phase 1** (decided 2026-11-30).
+
+### Phase 1 — MVP, live by day 30 (~2026-12-30)
+
+| In scope | Notes |
+|---|---|
+| Management group hierarchy (CAF standard) with audit-mode policy, including SOC 2 / ISO 27001 sets | Nothing at Tenant Root; Fabric untouched |
+| Management subscription: Log Analytics + Sentinel, Defender for Cloud, retention per E4 | |
+| Connectivity subscription: hub VNet, Azure Firewall Basic, private DNS zones | No VPN unless client answer 1.3 requires it |
+| **One** Foundry-Corp production subscription, configured by the sub-vending module run directly from the pipeline (no request form yet) | Private agents: BYO VNet, /24 agent subnet, private endpoints |
+| Staff access path to the agents | Depends on client answer 1.13 (Teams / M365 Copilot, web app, or portal) |
+| Admin access to private resources | **Without Cloudflare Zero Trust:** production Foundry is changed only through the pipeline; Bastion Developer for occasional VM access; developers build in a public non-prod Foundry (Phase 2) or the lab. If people need the prod Foundry portal, add a point-to-site VPN gateway (~$140/mo). Open item. |
+
+Subscriptions already exist (provisioned by us as CSP partner); Phase 1 uses Management, Connectivity and AI agents – production.
+
+### Phase 2 — after go-live
+
+Subscription request form and vending workflow (we can create subscriptions ourselves as CSP partner); non-prod Foundry subscription; **Cloudflare** (Public-Cloudflare product line with Tunnel, WAF and the Terraform config; Zero Trust for admins; Cloudflare logs to Sentinel); policy deny cutover; Defender plan review; Fabric subscription migration.
+
+### Critical path (business days from sending the access checklist)
+
+| By day | Must be done | Owner |
+|---|---|---|
+| 0 | Access checklist sent; GDAP request sent | Us |
+| 3 | GDAP approved; guest accounts; Owner at Tenant Root (time-limited); subscription list | Client Global Admin |
+| 5 | Short answers back, especially IP range, data sensitivity and how staff use agents; GitHub Enterprise access | Client |
+| 5 | Lab run of the Phase 1 code in the personal tenant passes | Us |
+| 8 | Read-only tenant check clears the exception | Us |
+| 10 | Bootstrap and platform deployed, with client approval in GitHub | Us |
+| 15 | Foundry prod subscription configured; agents deployed | Us + client |
+| 20 | Testing, Sentinel rules, access reviews | Both |
+| 22 | Production go-live (buffer to day 30); remove our elevated access | Client / us |
+
+Any client step that slips past its day moves go-live by the same amount.
+
+## Conflicts log
 
 | ID | Severity | Raised | Resolution | Status |
 |---|---|---|---|---|
 | `TIMELINE_BROWNFIELD` | High | 2026-11-30 (A3: <30 days, brownfield tenant) | Phase 1 MVP by day 30; everything else in phase 2 (see Delivery phases) | Resolved |
 | `RETENTION_VS_AUDIT` | Medium | 2026-11-30 (E1: SOC 2 / ISO 27001 vs 90-day retention) | Keep 90 days interactive in Sentinel; keep audit-relevant tables (Entra sign-in and audit logs, Azure Activity, Defender for Cloud alerts and Sentinel incidents) for **1 year** in low-cost long-term retention. Other tables stay at 90 days. | Resolved |
-| `CSP_VENDING_PERMISSIONS` | High | 2026-11-30 (V1: CSP via another partner) | Partner creates subscriptions on request; our post-creation pipeline automates everything after that. Fully automated creation deferred (`vendingModel = phase-2`). | Resolved |
+| `CSP_VENDING_PERMISSIONS` | High | 2026-11-30 (V1: CSP via another partner) | No longer applies: V1 revised — we are the CSP partner and can create subscriptions ourselves. | Withdrawn |
 
 ## Exceptions (block automated design until cleared)
 

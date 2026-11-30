@@ -1,5 +1,7 @@
 # Azure Landing Zone, Foundry and Cloudflare: Information and Access Request
 
+> **Superseded for Phase 1 (2026-11-30)** by `implementation-access-checklist.md`. This long form assumed billing through another CSP partner and Cloudflare in scope; keep it for Phase 2 questions.
+
 **Date:** 2026-11-30
 **What this is:** everything we need from you to start building, in one request. Please answer in one reply where you can.
 **Fastest path:** most questions have a **proposed default**. If it's fine, write **"OK"**. Only answer in full where the default doesn't fit.
