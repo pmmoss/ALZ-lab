@@ -132,7 +132,7 @@ Legend for each answer: **Provenance** = asked / inferred / defaulted / customer
 | H1 | Bicep or Terraform? | Cloudflare config is Terraform-native; Terraform lets one pipeline cover Azure + Cloudflare. | **Bicep** (*asked, high*, 2026-11-30). Accelerator: Azure Landing Zones IaC Accelerator, Bicep (AVM-based, `Azure/alz-bicep-accelerator`); vending: AVM `avm/ptn/lz/sub-vending` with subscription creation off. Version to pin at build time. |
 | H2 | Source control and CI/CD (GitHub + Actions / Azure DevOps)? | | |
 | H3 | Terraform state backend (if Terraform)? | | |
-| H4 | Deployment model: we generate the repo and you deploy, or we deploy supervised? | Commercial fork. | **Hand off repo; client deploys** (`generate-iac-we-deploy`). *Asked, high, 2026-11-30.* We build and test the repo, then the client's team runs the bootstrap and pipelines with their own privileged access. Consequences: we don't need Owner at Tenant Root; we provide a deployment runbook and a working session; H5 (client IaC maturity) now decides how much enablement to include. |
+| H4 | Deployment model: we generate the repo and you deploy, or we deploy supervised? | Commercial fork. | **Both prepared; client chooses (Q1.0 in the request pack).** Preference: **A — hand off** (`generate-iac-we-deploy`): we build in the client's GitHub Enterprise, their team deploys with our runbook. Fallback: **B — we deploy supervised** (`agent-deploys-supervised`): time-boxed PIM Owner at Tenant Root for bootstrap, Owner on platform subscriptions, Security Admin and Groups Admin in Entra, GitHub org owner for bootstrap day; drop to read-only after. Client is expected to be hard to work with, so both access lists are in the pack. *Asked, medium, 2026-11-30.* |
 | H5 | In-house IaC maturity: high / moderate / needs enablement? | | |
 
 ## 11. WAF tradeoffs (required sign-off)
@@ -422,7 +422,39 @@ These apply whatever the answers are, and shape the questions above.
 | Public origin exposure | CF2 = public origin without CF3 | Add Authenticated Origin Pulls or move to Tunnel |
 | No day-2 owner | G1 not staffed | Managed service or enablement |
 
-## Conflicts log
+## Test environment (our side)
+
+**Decision (2026-11-30, revised):** test in the **consultant's personal tenant** (pay-as-you-go) to keep cost low, instead of a new tenant. All code is tested there before any pull request reaches the client's repo. Lab data is synthetic and never presented as client evidence.
+
+That tenant already holds other landing-zone hierarchies and many subscriptions, so the lab must stay fenced off. This is the same pattern as the client's Fabric subscription, which makes it a useful rehearsal:
+
+- Deploy under its **own intermediate root** with a unique prefix (e.g. `flz`). Never reuse or move existing management groups.
+- **Nothing at Tenant Root Group**: no policy, no role assignments. Existing subscriptions and hierarchies stay where they are.
+- **Default management group setting:** don't change it in this tenant; it would affect everything else there. Test that step by reading the setting and dry-running the change only.
+- Lab subscriptions are created for the lab and placed only under the `flz` hierarchy. Name them with the prefix.
+- Use **PIM for your own elevation** during tests, and remove "elevated access" afterwards.
+- **Tear down** the `flz` hierarchy and its subscriptions' resources after each test cycle; leave Sentinel off between cycles.
+
+**Second test tenant — existing proof-of-concept tenant (2026-11-30).** A proof-of-concept tenant set up by the consultant's manager may be used for **no-cost tests only**. It already has its own landing-zone hierarchy, so:
+
+- Allowed: `bicep build` / lint, `az deployment ... what-if` at management group and subscription scope, read-only queries.
+- **Previews only** (confirmed 2026-11-30): no deployments of any kind, including cost-free ones.
+- Not allowed without the manager's explicit OK: actual deployments, new management groups, policy or role assignments, changes to the existing hierarchy or default-management-group setting.
+- Don't record its tenant ID, subscription IDs or names in this repo.
+- Full end-to-end tests (bootstrap, firewall, Sentinel, Foundry) still run in the personal tenant.
+
+Setup checklist (we create these; nothing here touches the client):
+
+| # | Item | Why | Notes |
+|---|---|---|---|
+| L1 | ~~New Entra tenant~~ → **personal tenant**, fenced as above | Low cost; reuses existing billing | Check no existing policy at Tenant Root would interfere with the test |
+| L2 | Azure billing for the lab | Pay for test resources | Personal pay-as-you-go. Budgets with alerts on every lab subscription (L8) |
+| L3 | Three subscriptions: Management, Connectivity, one workload | Mirror the client's layout, including "partner creates, pipeline configures" | Add one extra subscription at Tenant Root to stand in for the Fabric subscription and prove it stays untouched |
+| L4 | Entra ID P2 (trial is fine) | Test PIM and Conditional Access exclusions | 30-day trials expire; time the tests |
+| L5 | GitHub organization for the lab | Run the accelerator bootstrap end to end (repos, environments, OIDC, runners) | GitHub Enterprise trial if we need runner groups or Enterprise Managed Users behaviour |
+| L6 | Cloudflare account + a cheap test domain | Test Tunnel, DNS, Access, WAF and the Terraform config | Free plan covers Tunnel and Access; managed WAF rules need a paid plan, so test those on a single month of Pro if needed |
+| L7 | Foundry model quota in the client's region | Confirm the chosen models deploy and the agent subnet works behind Firewall Basic | Depends on client answer 1.1 (region) |
+| L8 | Cost guardrails | Firewall, Sentinel and Defender run up cost | Budget with alerts on every lab subscription; tear down the hub and firewall between test runs |
 
 | ID | Severity | Raised | Resolution | Status |
 |---|---|---|---|---|

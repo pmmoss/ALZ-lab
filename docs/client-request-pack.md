@@ -8,7 +8,7 @@
 
 | Priority | What | Needed by |
 |---|---|---|
-| **P1 — blocks start** | Part 1 access items 1–3 and 5, Part 3 P1 items, Part 4 Tier 1 questions | First reply |
+| **P1 — blocks start** | Delivery option (Q1.0), Part 1 P1 items for your chosen option, Part 3 P1 items, Part 4 Tier 1 questions | First reply |
 | **P2 — blocks design sign-off** | Remaining access, Part 2 Entra objects, Tier 2 questions | Within 2 weeks |
 | **P3 — can confirm later** | Tier 3 questions | Before go-live |
 
@@ -16,26 +16,69 @@
 
 ## Part 1 — Access we need
 
-**Delivery model:** we build and test the code in your GitHub Enterprise org; **your team deploys it** using our runbook, with us alongside in working sessions. So we ask for read-only access in Azure and write access only to the repository.
+There are two ways to deliver this. **Please choose one (question 1.0).** The access we ask for depends on it.
+
+| | **Option A — You deploy (hand-off)** | **Option B — We deploy for you** |
+|---|---|---|
+| Who runs the one-time bootstrap and pipelines | Your team, from our runbook, with us in working sessions | Us, with time-limited elevated access you approve |
+| Our access in Azure | Read-only | Owner at Tenant Root Group for the bootstrap only (PIM, time-boxed), then read-only |
+| Your effort | Higher: someone with admin rights joins 2–3 working sessions | Lower: approve access, review pull requests, approve deployments |
+| Speed | Depends on your admins' availability | Faster once access is granted |
+| Risk and audit | Fewer external admins | All our elevated actions are time-boxed, logged and visible in PIM and the Activity log |
+| After handover | Same in both: your team owns the pipelines; we drop to read-only or are removed | |
+
+### 1A — Needed in both options
 
 | # | Priority | Access | Scope | Why | Remove when |
 |---|---|---|---|---|---|
 | 1 | P1 | **Guest account** for each consultant (Entra B2B invitation), MFA enforced by your Conditional Access | Your Entra tenant | Sign-in identity for everything below | End of engagement |
 | 2 | P1 | **Reader** | Tenant Root Group | Read-only check of existing policy, role assignments and settings. This clears our only current blocker. *Alternative: run the commands in Appendix A yourself and send us the output.* | After assessment, or keep for the engagement |
-| 3 | P1 | **Write access to the repository** we build in, in your GitHub Enterprise org (a new private repo, or a GHE organization role limited to it) | Your GitHub Enterprise org | You deploy, we build: all landing zone, vending and Cloudflare code is delivered as pull requests in your org. No pipeline secrets or environments are visible to us. | End of engagement |
-| 4 | P2 | **Reader** on the Management and Connectivity subscriptions once your team has deployed them | Platform subscriptions | Check deployments and troubleshoot with your team without being able to change anything | End of engagement |
-| 5 | P1 | **Introduction to your Azure CSP partner** (name, contact, how to request a subscription, typical turnaround) | — | Your Azure is billed through a CSP partner, so only they can create subscriptions. We need two platform subscriptions from them **before** setup can start, and new workload subscriptions on request afterwards. | — |
-| 6 | — | *Not needed.* Your team runs the privileged steps (bootstrap at Tenant Root, Entra roles, sending Entra logs to Sentinel) from our runbook, in a working session with us. | — | — | — |
-| 7 | P2 | **Who on your side will run the deployment**, and do they have (or can they get through PIM): Owner at Tenant Root Group for the one-time bootstrap, Application Administrator and Security Administrator in Entra, and GitHub org owner for repo/environment setup? | Your team | These are the rights the bootstrap needs. We confirm them before the working session so it doesn't stall. | — |
-| 8 | P2 | **GitHub Enterprise**: confirm self-hosted runners are allowed (for private deployments) and that OIDC federation to Azure is permitted by your org policies | Your GitHub Enterprise org | The pipelines sign in to Azure with federated credentials (no secrets); private networking may need runners inside Azure | — |
-| 9 | P2 | **Cloudflare**: read-only account membership for us; your team creates the scoped API token for the pipeline (Account — Cloudflare Tunnel Edit, Zero Trust Edit, Access: Apps and Policies Edit, Logs Edit; Zone — DNS Edit, Zone WAF Edit, Zone Settings Edit) and stores it as a pipeline secret | Your Cloudflare account and the zones in Part 3 | We design and write the Cloudflare config; your pipeline applies it | End of engagement |
-| 10 | P3 | **Reader** | Fabric subscription | Plan the later Fabric migration without touching it | End of engagement |
+| 3 | P1 | **Introduction to your Azure CSP partner** (name, contact, how to request a subscription, typical turnaround) | — | Your Azure is billed through a CSP partner, so only they can create subscriptions. We need two platform subscriptions from them **before** setup can start, and new workload subscriptions on request afterwards. | — |
+| 4 | P1 | **GitHub Enterprise account for each consultant** in your org. *If your GitHub Enterprise uses Enterprise Managed Users (accounts provisioned from Entra), our guest accounts from item 1 need to be assigned to the GitHub Enterprise app in Entra.* | Your GitHub Enterprise org | All code is delivered in your org | End of engagement |
+| 5 | P2 | **Cloudflare account membership** (read-only in Option A, Administrator in Option B) | Your Cloudflare account and the zones in Part 3 | Design and test the Cloudflare configuration | End of engagement |
+| 6 | P3 | **Reader** | Fabric subscription | Plan the later Fabric migration without touching it | End of engagement |
+
+### 1B — GitHub repository setup (both options)
+
+The landing zone accelerator's bootstrap creates the repositories, environments, approvals and the Azure sign-in for the pipelines. Please confirm or arrange:
+
+| # | Priority | Item | Option A (you deploy) | Option B (we deploy) |
+|---|---|---|---|---|
+| G1 | P1 | **Repository creation** — the bootstrap creates two private repos (main code and pipeline templates) | Your org owner runs the bootstrap | Give one consultant **organization owner**, or a custom org role that can create repositories, teams and environments, for the bootstrap day only |
+| G2 | P1 | **Bootstrap token** — the bootstrap needs a GitHub token with `repo`, `workflow` and `admin:org` scopes (fine-grained token or GitHub App equivalent is fine). It's used once and then revoked. | Your admin creates and uses it | Allow the consultant to create one under your org's token policy, or your admin creates it and shares it securely |
+| G3 | P1 | **OIDC (federated credentials) from GitHub Actions to Azure** allowed by your org policy | Confirm | Confirm |
+| G4 | P2 | **Self-hosted runners**: allowed? The bootstrap can run them in Azure (container instances) so pipelines can reach private resources. Runner groups need GitHub Enterprise. | Confirm | Confirm |
+| G5 | P2 | **Approvers** — who approves deployments to production (a GitHub team) | Name the people | Name the people |
+| G6 | P2 | **Branch protection / rulesets** your org enforces (required reviewers, signed commits, etc.) | Tell us so the workflows comply | Same |
+| G7 | P2 | **Repo names** | Default: `alz-platform` and `alz-platform-templates` | Same |
+| G8 | — | **After bootstrap** | Consultants: **Write** on the repos (pull requests only; production deploys need your approval) | Same: we drop from org owner to Write |
+
+### 1C — Option A only (you deploy)
+
+| # | Priority | Access | Scope | Why | Remove when |
+|---|---|---|---|---|---|
+| A1 | P2 | **Name the person who runs the deployment**, and confirm they have (or can get through PIM): Owner at Tenant Root Group, Application Administrator and Security Administrator in Entra, and GitHub org owner | Your team | These are the rights the bootstrap needs. We check them before the working session so it doesn't stall. | — |
+| A2 | P2 | **Reader** on the Management and Connectivity subscriptions once deployed | Platform subscriptions | Troubleshoot with your team without being able to change anything | End of engagement |
+| A3 | P2 | Your team creates the **Cloudflare API token** for the pipeline (permissions in B5) and stores it as a pipeline secret | Cloudflare | Our Cloudflare config is applied by your pipeline | — |
+
+### 1D — Option B only (we deploy)
+
+All elevated roles are **PIM-eligible with your approval and a time limit**, or removed straight after the step. You'll see every activation in PIM and every change in the Azure Activity log.
+
+| # | Priority | Access | Scope | Why | Remove when |
+|---|---|---|---|---|---|
+| B1 | P1 | **Owner**, PIM-eligible (approval required, max 8 hours per activation) | Tenant Root Group | Create the management group hierarchy, the deployment identities and their role assignments. A Global Administrator must first [elevate access](https://learn.microsoft.com/azure/role-based-access-control/elevate-access-global-admin) to grant this, then remove their own elevation. | Straight after bootstrap and first deployment |
+| B2 | P1 | **Owner** | Management and Connectivity subscriptions | Bootstrap resources (deployment identities, state, runners) and first deployment | After first deployment; pipelines take over |
+| B3 | P2 | **Security Administrator** (Entra role), PIM-eligible | Entra ID | Send Entra sign-in and audit logs to Sentinel; Defender for Cloud settings | Straight after setup |
+| B4 | P2 | **Groups Administrator** (Entra role), PIM-eligible — *or your team creates the groups in Part 2 from our script* | Entra ID | Create the platform security groups | After groups exist |
+| B5 | P2 | **Cloudflare API token** we create under our Administrator membership, scoped to: Account — Cloudflare Tunnel Edit, Zero Trust Edit, Access: Apps and Policies Edit, Logs Edit; Zone — DNS Edit, Zone WAF Edit, Zone Settings Edit. Stored only as a pipeline secret. | Cloudflare account and zones | Pipeline applies Cloudflare config | Rotated at handover; we drop to read-only |
+| B6 | — | **Consent to the plan**: we post the what-if output of every deployment in the pull request before it runs | — | You see exactly what changes before it happens | — |
 
 ---
 
 ## Part 2 — Entra ID objects
 
-Your team creates these from a script we provide (or the bootstrap creates them during the working session). **Please send the object ID of each group** (Part 3).
+Your team creates these from a script we provide, or (Option B) we create them under access item B4. **Please send the object ID of each group** (Part 3).
 
 ### Groups for the platform
 
@@ -58,7 +101,7 @@ For each workload: `grp-<workload>-<prod|nonprod>-owners` / `-contributors` / `-
 | Object | Notes |
 |---|---|
 | **Two break-glass accounts** | Cloud-only, excluded from Conditional Access, phishing-resistant MFA (FIDO2), monitored by a Sentinel alert. Do you already have them? (Tier 1) |
-| **Pipeline identities** | Created by the bootstrap as managed identities with **federated credentials** to GitHub/ADO. No client secrets to rotate. Your team runs the bootstrap; nothing to create by hand. |
+| **Pipeline identities** | Created by the bootstrap as managed identities with **federated credentials** to GitHub/ADO. No client secrets to rotate. Created by whoever runs the bootstrap (your team in Option A, us in Option B); nothing to create by hand. |
 
 ### Licences we need to confirm (Tier 1, Q1.6)
 
@@ -73,7 +116,7 @@ For each workload: `grp-<workload>-<prod|nonprod>-owners` / `-contributors` / `-
 |---|---|---|---|
 | 1 | P1 | Tenant ID and primary domain | Entra admin center → Overview |
 | 2 | P1 | Fabric subscription ID (to exclude it) | Azure portal → Subscriptions |
-| 3 | P1 | CSP partner name and contact (see Part 1, item 5) | Your CSP agreement / Microsoft 365 admin center → Partner relationships |
+| 3 | P1 | CSP partner name and contact (see Part 1, item 3) | Your CSP agreement / Microsoft 365 admin center → Partner relationships |
 | 4 | P2 | Which admin roles your CSP partner holds in your tenant (GDAP relationships, and any standing Owner on subscriptions) | Microsoft 365 admin center → Settings → Partner relationships |
 | 5 | P2 | Group object IDs from Part 2 | Entra admin center → Groups |
 | 6 | P1 | **Platform subscriptions:** please ask your CSP partner to create two new Azure plan subscriptions now — **Management** (logs, Sentinel, pipeline identities) and **Connectivity** (hub network, firewall) — and send us their IDs. *This is on the critical path.* | — |
@@ -89,6 +132,7 @@ For each workload: `grp-<workload>-<prod|nonprod>-owners` / `-contributors` / `-
 
 | # | Question | Why we ask | Proposed default |
 |---|---|---|---|
+| 1.0 | **Delivery option: A (your team deploys) or B (we deploy with time-limited access)?** See the comparison at the top of Part 1. | Decides which access we need. | *No default — your call.* |
 | 1.1 | **Azure region** for the platform and first Foundry workloads? | Everything is region-bound; Foundry models and Firewall Basic aren't in every region. | *No default; we'll check model availability for your choice.* |
 | 1.2 | **IP address range** we may use in Azure (e.g. a /16), and the ranges used on-premises, in other clouds and by VPN users? | Must not overlap anything you connect to. Foundry also reserves `172.30.0.0/16` and `172.31.0.0/16` across the hub and all peered networks. | A /16 from `10.x` that you confirm is unused. |
 | 1.3 | Does anything in Azure need to **reach on-premises** (or vice versa)? Any existing VPN or ExpressRoute? | Decides whether we build a VPN gateway (cost, and weeks of lead time for ExpressRoute). | No on-prem connectivity; admin access through Cloudflare Zero Trust. |
@@ -152,7 +196,7 @@ For each workload: `grp-<workload>-<prod|nonprod>-owners` / `-contributors` / `-
 | Sentinel incidents triaged by your internal team | Agreed |
 | Existing Fabric subscription stays where it is and is migrated later | Agreed |
 | Your CSP partner creates subscriptions; our pipeline configures them automatically | Agreed |
-| We build the code in your GitHub Enterprise org; your team deploys it with our runbook and working sessions | Agreed |
+| All code lives in your GitHub Enterprise org; production deployments need your approval in both delivery options | Agreed |
 
 ---
 
