@@ -4,7 +4,7 @@ Codename for a client engagement: Azure platform landing zone, subscription vend
 
 ## Status
 
-Discovery. Client has not granted access yet. The final IaC repo will live in the client's GitHub Enterprise org; add it as `origin` when access arrives, then rename the parent folder `~/repos/foundry-lz-client` to the client's GitHub org name.
+Discovery. Client has not granted access yet. Interim remote: `lab` = private `pmmoss/ALZ-lab` (main and docs/discovery, pushed 2026-11-30). The final IaC repo will live in the client's GitHub Enterprise org; add it as `origin` when access arrives, then rename the parent folder `~/repos/foundry-lz-client` to the client's GitHub org name.
 
 ## Where things are
 
