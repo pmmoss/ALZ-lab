@@ -30,7 +30,7 @@ Legend for each answer: **Provenance** = asked / inferred / defaulted / customer
 | A1a | If brownfield: how many subscriptions, any non-root management groups, policy assignments to preserve? | Conflicting deny policies are the top cause of a failed first deploy. | 1 subscription; no management groups below root (*asked, high*). Policy and RBAC at root / on the Fabric subscription: **unknown** (*asked, low*) → exception `pre-engagement-tenant-assessment-required`. |
 | A1b | What happens to existing subscriptions? | Moving a subscription under the ALZ hierarchy makes it inherit every ALZ policy. | **Fabric subscription is excluded** from this deployment: left at Tenant Root Group, not in the accelerator's subscription placement, migrated in a later phase. *Asked, high.* |
 | A2 | Primary driver: AI adoption / compliance finding / migration / cost? | Sets the default WAF weighting. | |
-| A3 | Go-live date for the first production Foundry workload? First public workload? | Drives phasing (platform → vending → first workloads). | |
+| A3 | Go-live date for the first production Foundry workload? First public workload? | Drives phasing (platform → vending → first workloads). | **First production Foundry agents within 30 days** (by ~2026-12-30) (*asked of consultant, medium*). Public (Cloudflare) workload date still open. → conflict `TIMELINE_BROWNFIELD` raised. |
 | A4 | Is this one customer tenant, or a repeatable pattern across several client tenants (partner model)? | A repeatable pattern changes the IaC packaging and the vending design (per-tenant pipelines, Lighthouse). | |
 
 ## 2. Identity and access
@@ -38,8 +38,8 @@ Legend for each answer: **Provenance** = asked / inferred / defaulted / customer
 | # | Question | Why it matters | Answer |
 |---|---|---|---|
 | B1 | Number of Entra tenants in scope? Cross-tenant management (Lighthouse / GDAP)? | 4+ tenants = escalate to a custom design. | |
-| B2 | Identity source: cloud-only / AD-synced? Any domain-join needs? | Decides whether an identity subscription with DCs is needed. | |
-| B3 | PIM in place for Azure roles? Break-glass accounts exist? | CAF assumes PIM; if missing, it becomes a deliverable. | |
+| B2 | Identity source: cloud-only / AD-synced? Any domain-join needs? | Decides whether an identity subscription with DCs is needed. | **Cloud-only Entra ID, no domain join** (*asked of consultant, medium — confirm with client*, 2026-11-30). → No identity subscription or domain controllers; the accelerator's Identity management group stays empty (or is disabled). Removes one reason for on-prem connectivity. |
+| B3 | PIM in place for Azure roles? Break-glass accounts exist? | CAF assumes PIM; if missing, it becomes a deliverable. | **Licensing: Microsoft 365 E5 or Entra ID P2** (*asked of consultant, medium — confirm with client*, 2026-11-30). → PIM, Conditional Access and sign-in log export are all available. Whether PIM is already configured for Azure roles, and whether break-glass accounts exist, is still open (request pack 1.6). E5 also brings Defender XDR, which Sentinel incidents integrate with. |
 | B4 | Who may use the Foundry portal (data scientists, devs) and from where (corp network, VPN, internet + Conditional Access)? | Decides whether Foundry has public network access disabled and how people reach it. | |
 | B5 | Do workload teams get Owner, or Contributor + a custom role, on vended subscriptions? | Sets the vending RBAC template and what policy must stop. | |
 
@@ -69,7 +69,7 @@ Legend for each answer: **Provenance** = asked / inferred / defaulted / customer
 
 | # | Question | Why it matters | Answer |
 |---|---|---|---|
-| D1 | Topology: hub-spoke VNet or Virtual WAN? Regions in scope? | vWAN suits multi-region / many branches; hub-spoke gives finer route control. | |
+| D1 | Topology: hub-spoke VNet or Virtual WAN? Regions in scope? | vWAN suits multi-region / many branches; hub-spoke gives finer route control. | Hub-spoke (§13.3). **Region: East US 2** (*asked of consultant, medium — confirm with client*, 2026-11-30). |
 | D2 | Hybrid connectivity: ExpressRoute / S2S VPN / none? ER circuit provisioned? | ER lead time is the #1 cause of a missed go-live. | |
 | D3 | Azure address space allocated? Supply the supernet. | **Foundry constraint:** no VNet that peers with an Agent Service VNet (including the hub) can use `172.30.0.0/16` or `172.31.0.0/16`; avoid private endpoints in `192.168.0.0/24` for hosted agents. Check the plan now. | |
 | D4 | Egress: Azure Firewall (Standard/Premium) / third-party NVA / none? | **Foundry constraint:** agent subnets need Entra/managed-identity FQDNs allowed and **no TLS inspection** on their traffic. Firewall Premium TLS inspection must exclude them. | |
@@ -81,12 +81,12 @@ Legend for each answer: **Provenance** = asked / inferred / defaulted / customer
 
 | # | Question | Why it matters | Answer |
 |---|---|---|---|
-| F1 | Which Foundry capabilities: models only (chat/completions), Agent Service (prompt agents, hosted agents), AI Search/RAG, fine-tuning? | Decides subnets, private endpoints and data resources per subscription. | |
+| F1 | Which Foundry capabilities: models only (chat/completions), Agent Service (prompt agents, hosted agents), AI Search/RAG, fine-tuning? | Decides subnets, private endpoints and data resources per subscription. | **First workload: Foundry Agent Service agents for internal staff** (*asked of consultant, medium*, 2026-11-30). → Foundry-Corp product line (no internet ingress). Production: BYO VNet with a dedicated /24 agent subnet decided at account creation (one-way door), private endpoints for Foundry and the agent's own Cosmos DB, Storage and AI Search. Open with client: prompt vs hosted agents, tools used (F4), and **how staff reach the agents** — Teams / Microsoft 365 Copilot, a web app, or the Foundry portal. Check in the lab whether the chosen channel works with private networking. |
 | F2 | Foundry topology: one Foundry account per workload subscription, or a shared central Foundry/model hub that workloads consume through an AI gateway (API Management)? | Shared hub = central quota, cost tracking and policy; per-workload = isolation and simpler ownership. | |
 | F3 | Agent Service network isolation: BYO VNet (network-injected) or public? 🚪 | **Set at Foundry account creation and cannot be changed later.** Each Foundry account needs its own delegated subnet (`Microsoft.App/environments`, /27 minimum, /24 recommended for production), in the same region as the account. | |
 | F4 | Agent tools in use (web search, code interpreter, MCP, Logic Apps, Fabric, SharePoint)? | Some tools aren't supported behind a VNet or go out over the public internet. Must be checked against the network-isolation support list. | |
 | F5 | Model deployment type: Global Standard / Data Zone / Regional / Provisioned (PTU)? | Data residency (where inference runs) and cost. Global may process data outside your geography. | |
-| F6 | Regions for Foundry, and do your chosen models exist there with enough quota? | Model availability varies by region; VNet must match the Foundry region. | |
+| F6 | Regions for Foundry, and do your chosen models exist there with enough quota? | Model availability varies by region; VNet must match the Foundry region. | **East US 2** (*asked of consultant, medium*). To check in the lab: chosen models and deployment types, Agent Service BYO VNet, and Azure Firewall Basic all available there. |
 | F7 | Model governance: allowed-model list, mandatory content filters, Defender for AI services, Purview DSPM for AI, prompt/response logging? | Becomes Azure Policy on the AI/Corp MG and diagnostics in vending. | |
 | F8 | Data classification of data sent to models (public / internal / confidential / regulated)? | Drives private endpoints, CMK, and whether Global deployments are allowed. | |
 | F9 | Chargeback for tokens: per subscription is enough, or per team/app through APIM? | Shared hub needs APIM token metering; per-subscription gets it from Cost Management. | |
@@ -110,10 +110,10 @@ Legend for each answer: **Provenance** = asked / inferred / defaulted / customer
 
 | # | Question | Why it matters | Answer |
 |---|---|---|---|
-| E1 | Regulatory frameworks (none / SOC 2 / ISO 27001 / HIPAA / PCI / NIST / GDPR / EU AI Act)? | Maps to policy initiatives. | |
+| E1 | Regulatory frameworks (none / SOC 2 / ISO 27001 / HIPAA / PCI / NIST / GDPR / EU AI Act)? | Maps to policy initiatives. | **SOC 2 and ISO 27001** (*asked of consultant, medium — confirm with client*, 2026-11-30). → Assign the built-in ISO 27001 and SOC 2 regulatory compliance initiatives in **audit** mode at the landing zone's top management group (never Tenant Root), and turn on the matching standards in Defender for Cloud regulatory compliance. No change to firewall tier. |
 | E2 | Policy posture at launch: audit-first with dated cutover, or deny from day one? | Deny on brownfield breaks pipelines. | |
 | E3 | Defender for Cloud plans (CSPM, Servers, Storage, Key Vault, AI services, APIs)? | Recurring cost. | All paid plans on production subscriptions; free foundational CSPM on non-prod. *Asked, high.* |
-| E4 | SIEM: Sentinel / third-party? Log retention (days)? | Cost and Log Analytics design. | Sentinel at launch; 90-day retention. *Asked, high.* |
+| E4 | SIEM: Sentinel / third-party? Log retention (days)? | Cost and Log Analytics design. | Sentinel at launch; **90 days interactive, plus 1-year long-term retention for audit tables** (Entra sign-in/audit, Azure Activity, Defender alerts, Sentinel incidents) to support SOC 2 / ISO 27001 evidence. *Asked, high; see conflict RETENTION_VS_AUDIT.* |
 | E5 | Customer-managed keys required for Foundry, Storage, Cosmos DB, AI Search? | CMK adds Key Vault + identity wiring per subscription. | |
 
 ## 9. Operations (day 2)
@@ -337,6 +337,7 @@ Implications:
 
 ~~**Recommendation: A**~~ → **Decision: B, overridden by customer (T3).**
 
+- **Audit retention:** audit-relevant tables kept 1 year in low-cost long-term retention (SOC 2 / ISO 27001 evidence); everything else 90 days.
 - **One central Log Analytics workspace** in the management subscription with Sentinel enabled. 90-day retention: Sentinel-enabled workspaces include 90 days of retention at no extra retention charge, so the cost is ingestion, not storage.
 - **Data sources at launch:** Entra ID sign-in and audit logs, Azure Activity, Defender for Cloud alerts, Azure Firewall, Foundry and API diagnostics from production subscriptions, and Cloudflare logs.
 - **Cloudflare → Sentinel:** Logpush (to Azure Blob or Event Hub) or the Cloudflare data connector. **Dependency:** Logpush for HTTP request logs usually needs the Cloudflare Enterprise plan; confirm in CF1, or use a lower-volume source such as firewall/security events.
@@ -458,6 +459,8 @@ Setup checklist (we create these; nothing here touches the client):
 
 | ID | Severity | Raised | Resolution | Status |
 |---|---|---|---|---|
+| `TIMELINE_BROWNFIELD` | High | 2026-11-30 (A3: <30 days, brownfield tenant) | Phase 1 MVP by day 30; everything else in phase 2 (see Delivery phases) | Resolved |
+| `RETENTION_VS_AUDIT` | Medium | 2026-11-30 (E1: SOC 2 / ISO 27001 vs 90-day retention) | Keep 90 days interactive in Sentinel; keep audit-relevant tables (Entra sign-in and audit logs, Azure Activity, Defender for Cloud alerts and Sentinel incidents) for **1 year** in low-cost long-term retention. Other tables stay at 90 days. | Resolved |
 | `CSP_VENDING_PERMISSIONS` | High | 2026-11-30 (V1: CSP via another partner) | Partner creates subscriptions on request; our post-creation pipeline automates everything after that. Fully automated creation deferred (`vendingModel = phase-2`). | Resolved |
 
 ## Exceptions (block automated design until cleared)

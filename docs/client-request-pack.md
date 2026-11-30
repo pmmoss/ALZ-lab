@@ -6,6 +6,8 @@
 
 **How to send sensitive values:** send tenant IDs, subscription IDs, billing IDs and API tokens through a secure channel (password manager share, or your secure file transfer), **not plain email**. We never store them in documents or source code.
 
+**Timeline:** to have the first AI agents in production within 30 days, we need the **P1 items within 3–5 business days**. Each day they slip moves go-live by a day. Please also ask your CSP partner **now** for **three** subscriptions: Management, Connectivity, and one production subscription for the AI agents.
+
 | Priority | What | Needed by |
 |---|---|---|
 | **P1 — blocks start** | Delivery option (Q1.0), Part 1 P1 items for your chosen option, Part 3 P1 items, Part 4 Tier 1 questions | First reply |
@@ -33,7 +35,7 @@ There are two ways to deliver this. **Please choose one (question 1.0).** The ac
 |---|---|---|---|---|---|
 | 1 | P1 | **Guest account** for each consultant (Entra B2B invitation), MFA enforced by your Conditional Access | Your Entra tenant | Sign-in identity for everything below | End of engagement |
 | 2 | P1 | **Reader** | Tenant Root Group | Read-only check of existing policy, role assignments and settings. This clears our only current blocker. *Alternative: run the commands in Appendix A yourself and send us the output.* | After assessment, or keep for the engagement |
-| 3 | P1 | **Introduction to your Azure CSP partner** (name, contact, how to request a subscription, typical turnaround) | — | Your Azure is billed through a CSP partner, so only they can create subscriptions. We need two platform subscriptions from them **before** setup can start, and new workload subscriptions on request afterwards. | — |
+| 3 | P1 | **Introduction to your Azure CSP partner** (name, contact, how to request a subscription, typical turnaround) | — | Your Azure is billed through a CSP partner, so only they can create subscriptions. We need three subscriptions from them (Management, Connectivity, AI agents – production) **before** setup can start, and new workload subscriptions on request afterwards. | — |
 | 4 | P1 | **GitHub Enterprise account for each consultant** in your org. *If your GitHub Enterprise uses Enterprise Managed Users (accounts provisioned from Entra), our guest accounts from item 1 need to be assigned to the GitHub Enterprise app in Entra.* | Your GitHub Enterprise org | All code is delivered in your org | End of engagement |
 | 5 | P2 | **Cloudflare account membership** (read-only in Option A, Administrator in Option B) | Your Cloudflare account and the zones in Part 3 | Design and test the Cloudflare configuration | End of engagement |
 | 6 | P3 | **Reader** | Fabric subscription | Plan the later Fabric migration without touching it | End of engagement |
@@ -119,7 +121,7 @@ For each workload: `grp-<workload>-<prod|nonprod>-owners` / `-contributors` / `-
 | 3 | P1 | CSP partner name and contact (see Part 1, item 3) | Your CSP agreement / Microsoft 365 admin center → Partner relationships |
 | 4 | P2 | Which admin roles your CSP partner holds in your tenant (GDAP relationships, and any standing Owner on subscriptions) | Microsoft 365 admin center → Settings → Partner relationships |
 | 5 | P2 | Group object IDs from Part 2 | Entra admin center → Groups |
-| 6 | P1 | **Platform subscriptions:** please ask your CSP partner to create two new Azure plan subscriptions now — **Management** (logs, Sentinel, pipeline identities) and **Connectivity** (hub network, firewall) — and send us their IDs. *This is on the critical path.* | — |
+| 6 | P1 | **Platform subscriptions:** please ask your CSP partner to create three new Azure plan subscriptions now — **Management** (logs, Sentinel, pipeline identities), **Connectivity** (hub network, firewall) and **AI agents – production** — and send us their IDs. *This is on the critical path.* | — |
 | 7 | P2 | Cloudflare account ID and the public DNS zones (domains) in scope | Cloudflare dashboard → Overview |
 | 8 | P2 | GitHub organization name, or Azure DevOps organization + project | — |
 | 9 | P2 | Contacts: platform owner, security contact (Defender alert emails), budget alert recipients, approvers for new subscriptions | — |
@@ -133,18 +135,19 @@ For each workload: `grp-<workload>-<prod|nonprod>-owners` / `-contributors` / `-
 | # | Question | Why we ask | Proposed default |
 |---|---|---|---|
 | 1.0 | **Delivery option: A (your team deploys) or B (we deploy with time-limited access)?** See the comparison at the top of Part 1. | Decides which access we need. | *No default — your call.* |
-| 1.1 | **Azure region** for the platform and first Foundry workloads? | Everything is region-bound; Foundry models and Firewall Basic aren't in every region. | *No default; we'll check model availability for your choice.* |
+| 1.1 | **Azure region** for the platform and first Foundry workloads? | Everything is region-bound; Foundry models and Firewall Basic aren't in every region. | **East US 2.** |
 | 1.2 | **IP address range** we may use in Azure (e.g. a /16), and the ranges used on-premises, in other clouds and by VPN users? | Must not overlap anything you connect to. Foundry also reserves `172.30.0.0/16` and `172.31.0.0/16` across the hub and all peered networks. | A /16 from `10.x` that you confirm is unused. |
 | 1.3 | Does anything in Azure need to **reach on-premises** (or vice versa)? Any existing VPN or ExpressRoute? | Decides whether we build a VPN gateway (cost, and weeks of lead time for ExpressRoute). | No on-prem connectivity; admin access through Cloudflare Zero Trust. |
-| 1.4 | **Identity source**: cloud-only Entra ID, or synced from on-prem Active Directory? Any workload needing domain join? | Decides whether an identity subscription with domain controllers is needed. | Cloud-only, no domain join. |
+| 1.4 | **Identity source**: we understand you are **cloud-only Entra ID** (no on-prem Active Directory sync). Please confirm, and tell us if any workload needs domain join, Kerberos or LDAP. | If confirmed, no identity subscription or domain controllers are needed. | Cloud-only, no domain join. |
 | 1.5 | **Existing Azure Policy and role assignments** at Tenant Root Group or on the Fabric subscription? | Unknown policies at root can break the deployment. **This is our only blocker today.** | *Grant Reader (access item 2) or run Appendix A.* |
-| 1.6 | **Entra ID licence** level (P1 / P2 / Governance)? Do **break-glass accounts** exist? | PIM, Conditional Access and sign-in logs depend on it. | P2 available; we create break-glass accounts if missing. |
-| 1.7 | Confirm **GitHub Enterprise** (GitHub Actions) for the code and pipelines, and the org name | The bootstrap sets up repos, environments and approvals there. | GitHub Enterprise with GitHub Actions. |
-| 1.8 | **Compliance frameworks** that apply (none, SOC 2, ISO 27001, HIPAA, PCI DSS, GDPR, EU AI Act, other)? | Maps to the Azure Policy compliance sets we assign; may change firewall tier and log retention. | None beyond the Microsoft cloud security benchmark. |
+| 1.6 | **Entra licence**: we understand you have **Microsoft 365 E5 or Entra ID P2**; please confirm. Is **PIM** already in use for Azure roles? Do **break-glass accounts** exist? | PIM, Conditional Access and sign-in logs depend on it. | E5/P2 confirmed; we set up PIM for Azure roles and create break-glass accounts if missing. |
+| 1.7 | Confirm **GitHub Enterprise** (GitHub Actions) for the code and pipelines, and the org name. Does it use **Enterprise Managed Users** (GitHub accounts created from Entra)? | The bootstrap sets up repos, environments and approvals there. With Enterprise Managed Users, our guest accounts must be assigned to your GitHub app in Entra before we can see the repo. | GitHub Enterprise with GitHub Actions. |
+| 1.8 | **Compliance frameworks** that apply. *We understand **SOC 2 and ISO 27001**; please confirm and add any others (HIPAA, PCI DSS, GDPR, EU AI Act…).* Do you have an audit window or auditor evidence requirements (e.g. 12 months of logs)? | Maps to the Azure Policy compliance sets we assign and to log retention. | SOC 2 + ISO 27001, audit mode. |
 | 1.9 | **Most sensitive data** that will be sent to AI models (public / internal / confidential / regulated)? Must AI processing stay in the US/EU? | Decides model deployment type (Global vs Data Zone) and private networking. | Internal data; Global Standard deployments allowed. |
 | 1.10 | **Who runs the platform after handover** (the subscription-vending pipeline, policies, updates)? Same team that triages Sentinel? | A landing zone without an owner decays within months. | The internal team that triages Sentinel. |
 | 1.11 | **Target date** for the first production Foundry workload and the first public (Cloudflare) workload? | Sets phasing. | *No default.* |
 | 1.12 | **Experience of the team that will deploy and run this** with Bicep, GitHub Actions and Azure Policy (high / some / new to it)? | Decides how much hands-on enablement and how detailed a runbook we include. | Some experience; we include a step-by-step runbook and two working sessions. |
+| 1.13 | **How will staff use the AI agents?** Microsoft Teams / Microsoft 365 Copilot, a web app, or the Foundry portal? | Decides the private network design for Foundry, which can't be changed after the Foundry resource is created. | *No default — please tell us.* |
 
 ### Tier 2 — needed before design sign-off (defaults are our recommendation)
 
@@ -159,7 +162,7 @@ For each workload: `grp-<workload>-<prod|nonprod>-owners` / `-contributors` / `-
 | 2.7 | Budget per subscription and who gets alerts | Sandbox $200/mo hard alert; others set per request; alerts to workload owner + platform owner. |
 | 2.8 | Naming and tagging standard | Microsoft CAF naming; tags: `workload`, `env`, `owner`, `costCenter`, `dataClass`. |
 | 2.9 | May the pipeline create the per-workload Entra groups automatically? | Yes (needs Graph group-create permission on the pipeline identity). |
-| 2.10 | **List of Foundry workloads** planned in year one: name, owner, users (internal/public), models, rough volume | *Please list; this sizes quotas and costs.* |
+| 2.10 | **List of Foundry workloads** planned in year one: name, owner, users, models, rough volume. *We understand the first is **AI agents for internal staff**; please confirm, (see also 1.13).* | *Please list; this sizes quotas, costs and the private network.* |
 | 2.11 | Foundry layout | One Foundry resource per workload subscription; central AI gateway later if > 3 production AI workloads. |
 | 2.12 | Foundry networking | Private endpoints and private agent network in **prod**; public with sign-in required in non-prod. *Hard to change later.* |
 | 2.13 | Agent tools you plan to use (web search, code interpreter, SharePoint, Fabric, MCP servers, Logic Apps…) | *Please list; some don't work on a private network.* |
@@ -192,7 +195,7 @@ For each workload: `grp-<workload>-<prod|nonprod>-owners` / `-contributors` / `-
 | Cost and ease of operation are the top priorities | Agreed |
 | One Azure region; no paired-region disaster recovery | Accepted |
 | No Azure DDoS Network Protection or Firewall Premium; Cloudflare is the DDoS/WAF layer | Accepted |
-| Sentinel at launch, 90-day log retention, paid Defender plans on all production subscriptions | Agreed |
+| Sentinel at launch, 90-day log retention (1 year low-cost retention for audit logs), paid Defender plans on all production subscriptions | Agreed |
 | Sentinel incidents triaged by your internal team | Agreed |
 | Existing Fabric subscription stays where it is and is migrated later | Agreed |
 | Your CSP partner creates subscriptions; our pipeline configures them automatically | Agreed |

@@ -19,7 +19,8 @@ Discovery. Client has not granted access yet. The final IaC repo will live in th
 - Billing is **CSP through another partner**: the partner creates subscriptions; our pipeline configures them (sub-vending with subscription creation off).
 - Existing **Fabric subscription stays at Tenant Root Group** and is out of scope. Never assign policy or RBAC at Tenant Root Group; never include the Fabric subscription in placement.
 - **Delivery model: client chooses** (request pack Q1.0). Option A, preferred: hand off — we build in the client's GitHub Enterprise org, their team deploys from our runbook; we hold read-only Azure access and repo write. Option B: we deploy — time-boxed PIM Owner at Tenant Root for bootstrap, then read-only. Both access lists live in `docs/client-request-pack.md` Part 1. In either case production deploys need client approval, what-if output goes in the PR, and changes are tested in a synthetic lab tenant first, never in the client's tenant.
-- One region, hub-spoke, Azure Firewall Basic, no DDoS Network Protection (Cloudflare is the edge), Cloudflare Tunnel for public apps.
+- **Phased delivery:** Phase 1 MVP (hierarchy + audit policy, logging/Sentinel, hub with Firewall Basic, one private Foundry-Corp prod subscription) live within 30 days; vending workflow, Cloudflare public product line, deny cutover and Fabric move in Phase 2. See `docs/discovery.md` Delivery phases.
+- One region (East US 2), hub-spoke, Azure Firewall Basic, no DDoS Network Protection (Cloudflare is the edge), Cloudflare Tunnel for public apps.
 
 ## Rules
 
