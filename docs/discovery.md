@@ -37,7 +37,7 @@ Legend for each answer: **Provenance** = asked / inferred / defaulted / customer
 
 | # | Question | Why it matters | Answer |
 |---|---|---|---|
-| B1 | Number of Entra tenants in scope? Cross-tenant management (Lighthouse / GDAP)? | 4+ tenants = escalate to a custom design. | |
+| B1 | Number of Entra tenants in scope? Cross-tenant management (Lighthouse / GDAP)? | 4+ tenants = escalate to a custom design. || **One tenant. No GDAP** (*asked of consultant, high, 2026-11-30*): our engineers are B2B guests in a client group with Azure RBAC only; no Entra directory roles. See `bootstrap-readiness.md`. |
 | B2 | Identity source: cloud-only / AD-synced? Any domain-join needs? | Decides whether an identity subscription with DCs is needed. | **Cloud-only Entra ID, no domain join** (*asked of consultant, medium — confirm with client*, 2026-11-30). → No identity subscription or domain controllers; the accelerator's Identity management group stays empty (or is disabled). Removes one reason for on-prem connectivity. |
 | B3 | PIM in place for Azure roles? Break-glass accounts exist? | CAF assumes PIM; if missing, it becomes a deliverable. | **Licensing: Microsoft 365 E5 or Entra ID P2** (*asked of consultant, medium — confirm with client*, 2026-11-30). → PIM, Conditional Access and sign-in log export are all available. Whether PIM is already configured for Azure roles, and whether break-glass accounts exist, is still open (request pack 1.6). E5 also brings Defender XDR, which Sentinel incidents integrate with. |
 | B4 | Who may use the Foundry portal (data scientists, devs) and from where (corp network, VPN, internet + Conditional Access)? | Decides whether Foundry has public network access disabled and how people reach it. | |
@@ -402,6 +402,10 @@ Plus Cloudflare subscription (plan per zone) outside Azure. With the T3 override
 
 ---
 
+### 13.20 Pipeline runners (D2)
+
+**Decision (2026-11-30, confirmed by consultant):** use GitHub-hosted runners for the platform pipeline. They have no fixed cost, the fewest failure points on bootstrap day and the fewest client asks, and Bicep deploys only need public ARM. Don't use the accelerator's default self-hosted private runners in Phase 1: about $250/mo estimated, the most bootstrap risk, and a long-lived token for the client to manage. Decide how agents get into private Foundry once answer 4.4 is in: a small self-hosted runner in the Foundry spoke, or the Bastion path. Options, pros and cons: `bootstrap-readiness.md` §7a. Two-way door.
+
 ## Known design constraints (from Microsoft documentation, 2026-11)
 
 These apply whatever the answers are, and shape the questions above.
@@ -484,15 +488,15 @@ Subscription request form and vending workflow (we can create subscriptions ours
 
 | By day | Must be done | Owner |
 |---|---|---|
-| 0 | Access checklist sent; GDAP request sent | Us |
-| 3 | GDAP approved; guest accounts; Owner at Tenant Root (time-limited); subscription list | Client Global Admin |
+| 0 | Access checklist sent (no GDAP: decided 2026-11-30) | Us |
+| 3 | Guest group; time-boxed UAA at `/` (then Owner at Tenant Root Group and subscriptions); D1 answer (checklist 1.3); subscription list | Client Global Admin |
 | 5 | Short answers back, especially IP range, data sensitivity and how staff use agents; GitHub Enterprise access | Client |
-| 5 | Lab run of the Phase 1 code in the personal tenant passes | Us |
+| 5 | Lab run of the Phase 1 code in the personal tenant passes, including bootstrap with the pinned versions and tests for D1 and D3 (`bootstrap-readiness.md` §7) | Us |
 | 8 | Read-only tenant check clears the exception | Us |
 | 10 | Bootstrap and platform deployed, with client approval in GitHub | Us |
 | 15 | Foundry prod subscription configured; agents deployed | Us + client |
 | 20 | Testing, Sentinel rules, access reviews | Both |
-| 22 | Production go-live (buffer to day 30); remove our elevated access | Client / us |
+| 22 | Production go-live (buffer to day 30); remove our elevated access (`bootstrap-readiness.md` §9); client sends Entra logs to Sentinel (checklist 4.10) | Client / us |
 
 Any client step that slips past its day moves go-live by the same amount.
 
@@ -503,6 +507,8 @@ Any client step that slips past its day moves go-live by the same amount.
 | `TIMELINE_BROWNFIELD` | High | 2026-11-30 (A3: <30 days, brownfield tenant) | Phase 1 MVP by day 30; everything else in phase 2 (see Delivery phases) | Resolved |
 | `RETENTION_VS_AUDIT` | Medium | 2026-11-30 (E1: SOC 2 / ISO 27001 vs 90-day retention) | Keep 90 days interactive in Sentinel; keep audit-relevant tables (Entra sign-in and audit logs, Azure Activity, Defender for Cloud alerts and Sentinel incidents) for **1 year** in low-cost long-term retention. Other tables stay at 90 days. | Resolved |
 | `CSP_VENDING_PERMISSIONS` | High | 2026-11-30 (V1: CSP via another partner) | No longer applies: V1 revised — we are the CSP partner and can create subscriptions ourselves. | Withdrawn |
+| `NO_GDAP_ENTRA_TASKS` | Medium | 2026-11-30 (GDAP refused) | Bootstrap and Bicep deployment need no Entra role (managed identities with federated credentials). Entra-role tasks move to the client admin: guest invite and Conditional Access allowance (checklist 1.1), Entra logs to Sentinel (4.10, needed for `RETENTION_VS_AUDIT`), Teams/Copilot consent (4.4). We no longer create Conditional Access policies in Phase 1. | Resolved |
+| `BICEP_ROOT_SCOPE_RBAC` | High | 2026-11-30 (accelerator source review) | The Bicep bootstrap needs User Access Administrator at `/` for the operator (ARM bug, per accelerator docs) and by default gives both pipeline identities **Landing Zone Management Owner at `/`** (`bicep_tenant_role_assignment_enabled`). This conflicts with "nothing at Tenant Root". Operator access: accepted as a time-boxed exception. Standing identity assignment: decision D1 — test `false` in the lab; if it fails, keep the default with client sign-off (checklist 1.3). | Open (D1) |
 
 ## Exceptions (block automated design until cleared)
 
