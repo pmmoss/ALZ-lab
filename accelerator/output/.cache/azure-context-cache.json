@@ -1,0 +1,295 @@
+{
+  "Regions": [
+    {
+      "value": "australiacentral",
+      "label": "Australia Central (australiacentral)"
+    },
+    {
+      "value": "australiacentral2",
+      "label": "Australia Central 2 (australiacentral2)"
+    },
+    {
+      "value": "australiaeast",
+      "label": "Australia East (australiaeast) [AZ]"
+    },
+    {
+      "value": "australiasoutheast",
+      "label": "Australia Southeast (australiasoutheast)"
+    },
+    {
+      "value": "austriaeast",
+      "label": "Austria East (austriaeast) [AZ]"
+    },
+    {
+      "value": "belgiumcentral",
+      "label": "Belgium Central (belgiumcentral) [AZ]"
+    },
+    {
+      "value": "brazilsouth",
+      "label": "Brazil South (brazilsouth) [AZ]"
+    },
+    {
+      "value": "brazilsoutheast",
+      "label": "Brazil Southeast (brazilsoutheast)"
+    },
+    {
+      "value": "canadacentral",
+      "label": "Canada Central (canadacentral) [AZ]"
+    },
+    {
+      "value": "canadaeast",
+      "label": "Canada East (canadaeast)"
+    },
+    {
+      "value": "centralindia",
+      "label": "Central India (centralindia) [AZ]"
+    },
+    {
+      "value": "centralus",
+      "label": "Central US (centralus) [AZ]"
+    },
+    {
+      "value": "centraluseuap",
+      "label": "Central US EUAP (centraluseuap)"
+    },
+    {
+      "value": "chilecentral",
+      "label": "Chile Central (chilecentral) [AZ]"
+    },
+    {
+      "value": "denmarkeast",
+      "label": "Denmark East (denmarkeast) [AZ]"
+    },
+    {
+      "value": "eastasia",
+      "label": "East Asia (eastasia) [AZ]"
+    },
+    {
+      "value": "eastus",
+      "label": "East US (eastus) [AZ]"
+    },
+    {
+      "value": "eastus2",
+      "label": "East US 2 (eastus2) [AZ]"
+    },
+    {
+      "value": "eastus2euap",
+      "label": "East US 2 EUAP (eastus2euap) [AZ]"
+    },
+    {
+      "value": "eastusstg",
+      "label": "East US STG (eastusstg)"
+    },
+    {
+      "value": "francecentral",
+      "label": "France Central (francecentral) [AZ]"
+    },
+    {
+      "value": "francesouth",
+      "label": "France South (francesouth)"
+    },
+    {
+      "value": "germanynorth",
+      "label": "Germany North (germanynorth)"
+    },
+    {
+      "value": "germanywestcentral",
+      "label": "Germany West Central (germanywestcentral) [AZ]"
+    },
+    {
+      "value": "indiasouthcentral",
+      "label": "India South Central (indiasouthcentral) [AZ]"
+    },
+    {
+      "value": "indonesiacentral",
+      "label": "Indonesia Central (indonesiacentral) [AZ]"
+    },
+    {
+      "value": "israelcentral",
+      "label": "Israel Central (israelcentral) [AZ]"
+    },
+    {
+      "value": "italynorth",
+      "label": "Italy North (italynorth) [AZ]"
+    },
+    {
+      "value": "japaneast",
+      "label": "Japan East (japaneast) [AZ]"
+    },
+    {
+      "value": "japanwest",
+      "label": "Japan West (japanwest) [AZ]"
+    },
+    {
+      "value": "jioindiacentral",
+      "label": "Jio India Central (jioindiacentral)"
+    },
+    {
+      "value": "jioindiawest",
+      "label": "Jio India West (jioindiawest)"
+    },
+    {
+      "value": "koreacentral",
+      "label": "Korea Central (koreacentral) [AZ]"
+    },
+    {
+      "value": "koreasouth",
+      "label": "Korea South (koreasouth)"
+    },
+    {
+      "value": "malaysiawest",
+      "label": "Malaysia West (malaysiawest) [AZ]"
+    },
+    {
+      "value": "mexicocentral",
+      "label": "Mexico Central (mexicocentral) [AZ]"
+    },
+    {
+      "value": "newzealandnorth",
+      "label": "New Zealand North (newzealandnorth) [AZ]"
+    },
+    {
+      "value": "northcentralus",
+      "label": "North Central US (northcentralus)"
+    },
+    {
+      "value": "northeurope",
+      "label": "North Europe (northeurope) [AZ]"
+    },
+    {
+      "value": "norwayeast",
+      "label": "Norway East (norwayeast) [AZ]"
+    },
+    {
+      "value": "norwaywest",
+      "label": "Norway West (norwaywest)"
+    },
+    {
+      "value": "polandcentral",
+      "label": "Poland Central (polandcentral) [AZ]"
+    },
+    {
+      "value": "qatarcentral",
+      "label": "Qatar Central (qatarcentral) [AZ]"
+    },
+    {
+      "value": "southafricanorth",
+      "label": "South Africa North (southafricanorth) [AZ]"
+    },
+    {
+      "value": "southafricawest",
+      "label": "South Africa West (southafricawest)"
+    },
+    {
+      "value": "southcentralus",
+      "label": "South Central US (southcentralus) [AZ]"
+    },
+    {
+      "value": "southcentralusstg",
+      "label": "South Central US STG (southcentralusstg)"
+    },
+    {
+      "value": "southindia",
+      "label": "South India (southindia)"
+    },
+    {
+      "value": "southeastasia",
+      "label": "Southeast Asia (southeastasia) [AZ]"
+    },
+    {
+      "value": "southeastasia3",
+      "label": "Southeast Asia 3 (southeastasia3) [AZ]"
+    },
+    {
+      "value": "spaincentral",
+      "label": "Spain Central (spaincentral) [AZ]"
+    },
+    {
+      "value": "swedencentral",
+      "label": "Sweden Central (swedencentral) [AZ]"
+    },
+    {
+      "value": "switzerlandnorth",
+      "label": "Switzerland North (switzerlandnorth) [AZ]"
+    },
+    {
+      "value": "switzerlandwest",
+      "label": "Switzerland West (switzerlandwest)"
+    },
+    {
+      "value": "taiwannorth",
+      "label": "Taiwan North (taiwannorth) [AZ]"
+    },
+    {
+      "value": "uaecentral",
+      "label": "UAE Central (uaecentral)"
+    },
+    {
+      "value": "uaenorth",
+      "label": "UAE North (uaenorth) [AZ]"
+    },
+    {
+      "value": "uksouth",
+      "label": "UK South (uksouth) [AZ]"
+    },
+    {
+      "value": "ukwest",
+      "label": "UK West (ukwest)"
+    },
+    {
+      "value": "westcentralus",
+      "label": "West Central US (westcentralus)"
+    },
+    {
+      "value": "westeurope",
+      "label": "West Europe (westeurope) [AZ]"
+    },
+    {
+      "value": "westindia",
+      "label": "West India (westindia)"
+    },
+    {
+      "value": "westus",
+      "label": "West US (westus)"
+    },
+    {
+      "value": "westus2",
+      "label": "West US 2 (westus2) [AZ]"
+    },
+    {
+      "value": "westus3",
+      "label": "West US 3 (westus3) [AZ]"
+    }
+  ],
+  "ManagementGroups": [],
+  "Subscriptions": [
+    {
+      "value": "de44052e-d7fa-4bee-9abc-41816d6ad30d",
+      "label": "Connectivity (de44052e-d7fa-4bee-9abc-41816d6ad30d)"
+    },
+    {
+      "value": "6d87c682-54c2-47df-b84e-0e108937e004",
+      "label": "Dev-Foundry (6d87c682-54c2-47df-b84e-0e108937e004)"
+    },
+    {
+      "value": "07428f47-aa6b-44b1-9897-815f3e2c4207",
+      "label": "Identity (07428f47-aa6b-44b1-9897-815f3e2c4207)"
+    },
+    {
+      "value": "77b97c4d-71e7-4678-aa7c-52cb6cac97b5",
+      "label": "Management + Security (77b97c4d-71e7-4678-aa7c-52cb6cac97b5)"
+    },
+    {
+      "value": "ff34221d-e988-4284-8270-91e088c09e88",
+      "label": "PRD-Foundry (ff34221d-e988-4284-8270-91e088c09e88)"
+    },
+    {
+      "value": "1bab1bed-b012-4c5a-9d16-c6f61581b7eb",
+      "label": "QA-Foundry (1bab1bed-b012-4c5a-9d16-c6f61581b7eb)"
+    },
+    {
+      "value": "3a80c227-32b0-4134-8366-fa0b7f723d60",
+      "label": "Sandbox (3a80c227-32b0-4134-8366-fa0b7f723d60)"
+    }
+  ]
+}
