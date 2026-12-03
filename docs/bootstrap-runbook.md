@@ -1,127 +1,128 @@
-# Bootstrap runbook: client tenant + client GitHub (ALZ accelerator, Bicep)
+# Runbook: FDE landing zone bootstrap (ALZ accelerator, Bicep, GitHub)
 
-**Internal, step by step.** Track every value and step in **`docs/bootstrap-workbook.xlsx`**. Background and reasons are in `docs/bootstrap-readiness.md`. Placeholders only in this repo: real IDs live in the workbook copy kept in the password manager / client share, and in git-ignored `*.local.yaml` files.
+**Internal.** Client actions are in [`CLIENT-TODO.md`](../CLIENT-TODO.md).
 
-**Pinned versions** (latest on 2026-11-30): ALZ PowerShell module **7.1.5** · `accelerator-bootstrap-modules` **v7.3.2** · `alz-bicep-accelerator` starter **v2.5.0**.
+**Pinned versions:** ALZ PowerShell module **7.1.5** · `accelerator-bootstrap-modules` **v7.3.2** · `alz-bicep-accelerator` starter **v2.5.0**.
 
-**What the lab proved so far (2026-11-30, personal tenant):** with these versions, `Deploy-Accelerator` downloads Terraform, reads both input files and builds a plan of about **441 resources** in about **3.5 minutes**. The plan failed in the lab only because team creation was off and no existing team was given. On the client run, team creation stays **on**: you're org owner (checklist 3.3). The **apply has not been run in the lab yet**, and **D1 is untested**, so this runbook uses Microsoft's default (`bicep_tenant_role_assignment_enabled: true`), which the client approves in checklist 1.3.
+**Rules:** real IDs only in git-ignored `bootstrap/client/*.local.yaml` and `.out/`. What-if before every deploy. Never assign policy at the Tenant Root Group or `/`. Never place the Fabric subscription.
 
----
+**Not yet rehearsed end to end.** A lab run with these versions reached the plan stage (about 441 resources) but was never applied.
+
+## What gets built
+
+```text
+Tenant Root Group                (Fabric stays here; Dev-Foundry and QA-Foundry too unless FDE says otherwise)
+└── alz                          policies in audit-only mode
+    ├── platform
+    │   ├── management           Management + Security subscription: logging, Sentinel, bootstrap identities
+    │   ├── identity             Identity subscription (empty)
+    │   ├── connectivity         Connectivity subscription (empty until networking, section F)
+    │   └── security             no subscription (Security reuses Management)
+    ├── landingzones
+    │   ├── corp                 PRD-Foundry (empty until FDE adds Foundry)
+    │   ├── online               empty
+    │   └── local                empty
+    ├── sandbox                  Sandbox subscription
+    └── decommissioned
+```
+
+Plus, in FDE's GitHub org: repos `<prefix>-mgmt` (Bicep) and `<prefix>-mgmt-templates` (reusable workflows), `plan` and `apply` managed identities with OIDC, and an approvers team on the apply environment. GitHub-hosted runners. **No networking and no Foundry resources.**
 
 ## A. Before setup day
 
-| # | Step | Done when |
-|---|---|---|
-| A1 | Send `implementation-access-checklist.docx` | Workbook "Client asks": every row has a requested date |
-| A2 | Chase answers; record each in the workbook as it arrives | All rows **Received**, or **Default OK** where a default applies |
-| A3 | Book a 30-minute screen share with the client's Global Admin for checklist 1.1–1.2 | Date in workbook |
-| A4 | Confirm the setup date with the GitHub org owner (they make you owner for the day, 3.3) | Date in workbook |
-| A5 | Prepare your workstation (section B) | Section B rows ticked |
+- [ ] `CLIENT-TODO.md` section 1 answered: GitHub org name, 2+ FDE approver usernames, Fabric subscription, prefix, alert emails, and the **yes/no on Landing Zone Management Owner at `/`**.
+  - Yes → `bicep_tenant_role_assignment_enabled: true` (Microsoft's default).
+  - No → `false`. Untested: expect a possible failure on the int-root stack or the subscription placements, and be ready to fall back to `true` with FDE's agreement.
+- [ ] Screen share booked with FDE's Global Admin and GitHub org owner (15 minutes).
+- [ ] Workstation (not Cloud Shell, no proxy):
 
-**Go / no-go for setup day:** workbook "Client asks" rows 1.1, 1.2, 1.3, 2.1, 2.3, 3.1–3.5, 4.1, 4.2, 4.11 are Received. Rows 4.4 and 4.9 can follow before the Foundry step (section E).
+  ```bash
+  pwsh -v                       # 7.4+
+  az version                    # azure-cli 2.75.0+
+  pwsh -c "Install-PSResource -Name ALZ -Version 7.1.5; Install-PSResource -Name Az.Resources"
+  ```
 
-## B. Your workstation (once)
+- [ ] Input files built and checked:
 
-```bash
-pwsh -v                       # 7.4+
-az version                    # azure-cli 2.75.0+
-git --version
-pwsh -c "Install-PSResource -Name ALZ -Version 7.1.5; Install-PSResource -Name Az.Resources"
-```
+  ```bash
+  cd bootstrap/client
+  cp inputs.example.yaml inputs.local.yaml      # fill in real values
+  python3 ../build-plz.py platform-landing-zone.overrides.yaml platform-landing-zone.local.yaml v2.5.0
+  grep -n "<" inputs.local.yaml                 # must print nothing
+  ```
 
-No corporate proxy, no Cloud Shell. Clone this repo; you'll work from `bootstrap/client/`.
+Keep a timed access log (every grant and removal) in the hand-off note.
 
-## C. Setup day
+## B. Setup day
 
-### C1. Global Admin screen share (client does it, you guide)
+### B1. Global Admin (FDE does it, we guide)
 
-1. **Guests (1.1).** They invite your engineers, add them to the group, and check Conditional Access lets the guests sign in.
-2. **Setup access (1.2).** Entra ID → Properties → "Access management for Azure resources" = **Yes** → Save. Then they run this (the group's object ID comes from Entra → Groups):
+1. Invite our engineers as guests, add them to one group, check Conditional Access lets them in.
+2. Entra ID → Properties → "Access management for Azure resources" = **Yes** → Save, then:
 
    ```bash
    az login --tenant <client-tenant-id>
    az role assignment create --assignee-object-id <guest-group-object-id> --assignee-principal-type Group --role "User Access Administrator" --scope "/"
    ```
 
-   Then "Access management for Azure resources" back to **No** → Save. Record the time in the workbook "Access log".
+3. "Access management for Azure resources" back to **No** → Save.
 
-### C2. Sign in as your guest and give yourself the bootstrap roles
+### B2. Our guest: bootstrap roles
 
 ```bash
-az logout; az login --tenant <client-tenant-id>          # your guest account
-az account show --query "{tenant:tenantId, user:user.name}"
-ME=$(az ad signed-in-user show --query id -o tsv)
+az logout; az login --tenant <client-tenant-id>          # guest account
 TRG="/providers/Microsoft.Management/managementGroups/<client-tenant-id>"
-az role assignment create --assignee-object-id <guest-group-object-id> --assignee-principal-type Group --role Owner --scope "$TRG"
-for S in <management-subscription-id> <connectivity-subscription-id> <ai-prod-subscription-id>; do
-  az role assignment create --assignee-object-id <guest-group-object-id> --assignee-principal-type Group --role Owner --scope "/subscriptions/$S"
+G=<guest-group-object-id>
+az role assignment create --assignee-object-id $G --assignee-principal-type Group --role Owner --scope "$TRG"
+for S in <management-subscription-id> <identity-subscription-id> <connectivity-subscription-id> <prd-foundry-subscription-id> <sandbox-subscription-id>; do
+  az role assignment create --assignee-object-id $G --assignee-principal-type Group --role Owner --scope "/subscriptions/$S"
 done
 ```
 
-Sign out and back in so the new roles apply. Record each grant in "Access log".
+Sign out and back in.
 
-### C3. Read-only tenant check (clears exception `pre-engagement-tenant-assessment-required`)
+### B3. Read-only tenant check
 
 ```bash
 az policy assignment list --scope "$TRG" --query "[?scope=='$TRG'].{name:displayName, enforcement:enforcementMode}" -o table
 az role assignment list --scope "/" --query "[?scope=='/'].{role:roleDefinitionName, principal:principalName}" -o table
-az role assignment list --scope "$TRG" --query "[?scope=='$TRG'].{role:roleDefinitionName, principal:principalName}" -o table
 az account management-group list -o table
 az policy assignment list --subscription <fabric-subscription-id> -o table
 az account management-group hierarchy-settings list --name <client-tenant-id> -o json
 ```
 
-**Expect** Microsoft's mandatory-MFA policies (Deny / DenyAction on resource write and delete). They don't affect managed identities, so they're fine. **Stop** if there's any other Deny or DeployIfNotExists at root, an existing `alz` management group, or anything unexpected on the Fabric subscription. Record the result in the workbook and in `docs/discovery.md` "Exceptions".
+Microsoft's mandatory-MFA policies at root are fine. **Stop** on any other Deny or DeployIfNotExists at root, an existing `alz` management group, or anything unexpected on Fabric.
 
-### C4. Build the input files
+### B4. GitHub token (FDE org, as org owner)
+
+Fine-grained token: resource owner = FDE org, expiry = tomorrow, all repositories. Repository **Read and write**: Actions, Administration, Contents, Environments, Secrets, Variables, Workflows. Organization: **Members: Read and write**. If the org requires approval, the owner approves it now. **Never paste it anywhere but the prompt in B5.**
+
+### B5. Run the bootstrap
 
 ```bash
 cd bootstrap/client
-cp inputs.example.yaml inputs.local.yaml      # fill from workbook "Inputs"
-python3 ../build-plz.py platform-landing-zone.overrides.yaml platform-landing-zone.local.yaml v2.5.0
-grep -n "<" inputs.local.yaml                 # must print nothing
-```
-
-### C5. GitHub token 1 (in the **client** org, as org owner)
-
-GitHub → Settings → Developer settings → Fine-grained tokens → Generate:
-
-- Resource owner: the client org · Expiry: tomorrow · Repository access: All repositories
-- Repository permissions, **Read and write**: Actions, Administration, Contents, Environments, Secrets, Variables, Workflows
-- Organization permissions: **Members: Read and write** (creates the approvers team)
-- If the org requires approval, an owner approves it now.
-
-**Never paste it into chat, email or a file.** It goes only into the hidden prompt in C6.
-
-### C6. Run the bootstrap
-
-```bash
 az account set --subscription <management-subscription-id>
-read -rs "?GitHub token 1: " TF_VAR_github_personal_access_token && export TF_VAR_github_personal_access_token && echo
+read -rs "?GitHub token: " TF_VAR_github_personal_access_token && export TF_VAR_github_personal_access_token && echo
 pwsh -NoProfile -c "Deploy-Accelerator -inputs ./inputs.local.yaml, ./platform-landing-zone.local.yaml -output ./.out/bootstrap-output -bootstrap_module_version v7.3.2 -starter_module_version v2.5.0"
 ```
 
-The `bootstrap/client/.out/` folder is git-ignored. **Keep it:** it holds the bootstrap's Terraform state (see F4).
+Keep `bootstrap/client/.out/`: it holds the bootstrap's Terraform state (E4).
 
-### C7. Read the plan before typing "yes"
-
-Save the plan output, then check:
+### B6. Read the plan with FDE before typing "yes"
 
 | Look for | Expected |
 |---|---|
-| `azurerm_role_assignment.alz_tenant` | 2 (plan + apply identities, "Landing Zone Management Owner", scope `/`), because D1 = default |
-| `azurerm_user_assigned_identity` | 2 (`plan`, `apply`); **no** app registrations |
-| `azapi_resource.subscription_placement` | Only Management and Connectivity. **Never** the Fabric subscription |
-| `github_repository` | 2 (`<prefix>-mgmt`, `<prefix>-mgmt-templates`) in the client org |
-| `github_team` | 1 approvers team, with the usernames from 3.5 |
-| Container instances, registry, VNet, NAT | **None** (D2 = GitHub-hosted) |
-| "to destroy" | **0** |
+| `azurerm_role_assignment.alz_tenant` | 2 at `/` if FDE said yes; 0 if no |
+| `azurerm_user_assigned_identity` | 2 (`plan`, `apply`); no app registrations |
+| `azapi_resource.subscription_placement` | Management, Identity, Connectivity only. Never Fabric, the Foundry subs or Sandbox |
+| `github_repository` | 2 in FDE's org |
+| `github_team` | 1 approvers team with FDE's usernames |
+| Container instances, registry, VNet, NAT | None |
+| "to destroy" | 0 |
 
-Anything else unexpected → answer "no", fix the inputs, and re-run.
+Anything else → "no", fix the inputs, re-run.
 
-### C8. Apply and verify
-
-Type `yes`. When it finishes:
+### B7. Apply and verify
 
 ```bash
 az identity list --resource-group rg-<prefix>-mgmt-identity-eastus2-1 --subscription <management-subscription-id> -o table
@@ -129,51 +130,68 @@ az account management-group show -n alz -e -r -o table
 az role assignment list --scope "/" --query "[?scope=='/'].{role:roleDefinitionName, principal:principalName}" -o table
 ```
 
-In GitHub, check the two repos, the approvers team, and the plan/apply environments (the apply environment has the team as required reviewer). Tick "Setup day" in the workbook.
+In GitHub: two repos, approvers team, `plan` and `apply` environments, with the team as required reviewer on `apply`.
 
-## D. Before the first deploy: change the starter defaults
+## C. First deploy: trim the starter
 
-The Bicep starter defaults are **expensive** and don't match our decisions. Clone `<prefix>-mgmt`, branch, and change these **before** the first CD run.
+`network_type: "none"` leaves networking out of the CI/CD workflows. The `templates/networking/` files are still in `<prefix>-mgmt`; nothing deploys them. Clone `<prefix>-mgmt`, branch, change:
 
-| File (in repo) | Parameter | Starter default | Set to | Why |
+| File | Parameter | Default | Set to | Why |
 |---|---|---|---|---|
-| all `.bicepparam` | `parLocations` | 2 regions | `['eastus2']` only; delete the second hub block in hub networking | One region |
-| `templates/networking/hubnetworking/main.bicepparam` | `azureFirewallSettings.azureSkuTier` | `Standard` | `Basic` | Decision: Firewall Basic |
-| same | `ddosProtectionPlanSettings.deployDdosProtectionPlan` | `true` | `false` | No DDoS plan (roughly $2,900/mo saved) |
-| same | `vpnGatewaySettings.deployVpnGateway` | `true` | `false` | No on-prem (4.3); add only if 4.9 = yes (P2S) |
-| same | `expressRouteGatewaySettings.deployExpressRouteGateway` | `true` | `false` | No ExpressRoute |
-| same | `bastionHostSettings.deployBastion` | `true` (Standard) | `false` | Discovery §13.6: Bastion Developer per VM network when needed |
-| same | hub `addressPrefixes` and subnets | `10.0.0.0/…` | From the client range (4.2) | Must not overlap. Avoid `172.30/16`, `172.31/16` (Foundry reserved) |
-| `templates/core/logging/main.bicepparam` | `parLogAnalyticsWorkspaceLogRetentionInDays` | `365` | `90` | Decision; audit tables get 1 year separately (E4) |
-| same | `parLogAnalyticsWorkspaceSolutions` | includes `SecurityInsights` | keep | Sentinel at launch |
-| mgmt-groups `.bicepparam` files | `managementGroupDoNotEnforcePolicyAssignments` | `false` | `true` | Phase 1 is audit-only; deny cutover is Phase 2 |
-| policy parameters | security contact email (search `emailSecurityContact`) | placeholder | from 4.7 | Defender alerts |
+| all `.bicepparam` | `parLocations` | 2 regions | `['eastus2']` | One region |
+| `templates/core/logging/main.bicepparam` | `parLogAnalyticsWorkspaceLogRetentionInDays` | `365` | `90` | Cost; audit tables get 1 year in D2 |
+| same | `parLogAnalyticsWorkspaceSolutions` | includes `SecurityInsights` | keep | Sentinel |
+| mgmt-group `.bicepparam` files | `managementGroupDoNotEnforcePolicyAssignments` | `[]` | names of every assignment that would enforce (a **list** in v2.5.0) | Audit-only |
+| `landingzones`, `platform-connectivity` | `managementGroupExcludedPolicyAssignments` | `[]` | `['Enable-DDoS-VNET']` | No DDoS plan, ever |
+| `landingzones-corp` | `managementGroupExcludedPolicyAssignments` | `[]` | `['Deploy-Private-DNS-Zones']` | No hub DNS zones yet; remove in F |
+| `platform-security` | `subscriptionsToPlaceInManagementGroup` | `['{{security_subscription_id}}']` | `[]` | Security reuses Management |
+| `landingzones-corp` | `subscriptionsToPlaceInManagementGroup` | `[]` | `['<prd-foundry-subscription-id>']` | Code owns placement |
+| `sandbox` | `subscriptionsToPlaceInManagementGroup` | `[]` | `['<sandbox-subscription-id>']` | Code owns placement |
+| policy parameters | `emailSecurityContact` | placeholder | FDE's alert email | Defender alerts |
 
-Then:
+Before merging, move PRD-Foundry and Sandbox under `alz` so the apply identity inherits Owner on them:
 
-1. Open a PR. CI runs **what-if** with the plan identity. Paste the what-if summary into the PR (rule: what-if before every create).
-2. The client reviews. Merge.
-3. CD asks for approval from the approvers team. The client approves.
-4. Stacks run in order: int-root → platform (+ children, RBAC) → landingzones (+ corp, RBAC) → decommissioned/sandbox → logging → hub networking. Record each result in workbook "Setup day".
-5. Run CD again with no changes. It must succeed without changing anything.
+```bash
+for S in <prd-foundry-subscription-id> <sandbox-subscription-id>; do
+  az account management-group subscription add --name alz --subscription $S
+done
+```
 
-## E. Production subscription and Foundry
+Then: PR → CI what-if (paste the summary into the PR) → FDE reviews and merges → FDE approves CD. Order: int-root → platform → landingzones → decommissioned/sandbox → logging. Run CD once more; it must change nothing.
 
-| # | Step |
-|---|---|
-| E1 | Move the AI agents – production subscription under the intermediate root: `az account management-group subscription add --name alz --subscription <ai-prod-subscription-id>` (the apply identity then inherits Owner) |
-| E2 | Add it to the Corp placement in the landingzones-corp `.bicepparam` (`subscriptionsToPlaceInManagementGroup`) via PR, so the code owns the placement |
-| E3 | Register the providers: `Microsoft.CognitiveServices`, `Microsoft.App` and any others the Foundry template uses |
-| E4 | Client admin sends Entra sign-in/audit logs to the workspace (4.10). Set 1-year retention on the audit tables (SigninLogs, AuditLogs, AzureActivity, SecurityAlert, SecurityIncident) |
-| E5 | Foundry spoke + private Foundry account via the sub-vending module (separate PR); agent deployment path per 4.4 (see readiness §7a) |
+## D. After the first deploy
 
-## F. Close the window (target ≤ 10 business days after C1)
+1. Dev-Foundry and QA-Foundry: leave at the Tenant Root Group unless FDE asks otherwise.
+2. FDE's Global or Security Admin sends Entra sign-in and audit logs to the workspace. Set 1-year retention on SigninLogs, AuditLogs, AzureActivity, SecurityAlert, SecurityIncident.
 
-| # | Step |
-|---|---|
-| F1 | Remove the guest group's Owner on the Tenant Root Group and on the subscriptions, and its UAA at `/` (commands in workbook "Access log") |
-| F2 | Option A: give the group Reader on `alz`. Option B: nothing |
-| F3 | Revoke token 1 (it expires anyway). Org owner reduces you to Write on the two repos |
-| F4 | Hand the bootstrap output folder (Terraform state for the identities, repos and team) to the client securely, or agree they'll re-run the bootstrap if they ever need to change it. Their repo itself is Bicep only |
-| F5 | Client GA confirms: `az role assignment list --scope "/" --query "[?scope=='/']"` shows only the two pipeline identities and their own admins |
-| F6 | Record dates in the workbook and in `docs/discovery.md` |
+## E. Close the window (within 10 business days of B1)
+
+1. Remove the guest group's Owner on the Tenant Root Group and subscriptions, and its User Access Administrator at `/`.
+2. Give the group Reader on `alz` (FDE can remove it).
+3. Revoke the token. FDE's org owner reduces us to Write on the two repos.
+4. Hand `bootstrap/client/.out/` (Terraform state for identities, repos, team) to FDE securely, or agree they re-run the bootstrap if they ever change it.
+5. FDE's Global Admin confirms `az role assignment list --scope "/" --query "[?scope=='/']"` shows only their admins, plus the two pipeline identities if they said yes.
+6. Send FDE the hand-off note: access log, section F below.
+
+## F. Later (FDE): add networking by PR, then Foundry
+
+Don't re-run the bootstrap; it overwrites repo files.
+
+**PR 1, `<prefix>-mgmt-templates`:** in `.github/workflows/cd-template.yaml` and `ci-template.yaml`, add a `networking-hubnetworking` boolean input and Plan/Deploy steps copied from `core-logging`, with `templateFilePath: 'templates/networking/hubnetworking/main.bicep'`, `templateParametersFilePath: 'templates/networking/hubnetworking/main.bicepparam'`, `subscriptionId: '${{ env.SUBSCRIPTION_ID_CONNECTIVITY }}'`, `deploymentType: 'subscription'`. Last, after logging.
+
+**PR 2, `<prefix>-mgmt`:** in `.github/workflows/cd.yaml` and `ci.yaml`, add a `networking` group input and pass `networking-hubnetworking:` like `core-logging`. Then edit `templates/networking/hubnetworking/main.bicepparam`:
+
+| Parameter | Default | Set to |
+|---|---|---|
+| `parLocations` | 2 regions | `['eastus2']`; delete the second hub block |
+| `azureFirewallSettings.azureSkuTier` | `Standard` | `Basic`, or no firewall if egress filtering isn't needed yet |
+| `deployDdosProtectionPlan` | `true` | `false` |
+| `deployVpnGateway` | `true` | `false` unless something must reach the office |
+| `deployExpressRouteGateway` | `true` | `false` |
+| `deployBastion` | `true` (Standard) | `false` |
+| `deployDnsPrivateResolver` | `true` | `false` unless office or VPN clients need private DNS |
+| hub `addressPrefixes` and subnets | `10.0.0.0/…` | FDE's range; no overlap; not `172.30/16` or `172.31/16` |
+
+Remove `Deploy-Private-DNS-Zones` from the corp exclusion list. What-if in the PR, FDE approves, CD deploys, second run changes nothing.
+
+**Then Foundry**, its own PR, in PRD-Foundry: a spoke peered to the hub, a `/24` subnet delegated to `Microsoft.App/environments`, private endpoints in the hub zones, `Microsoft.CognitiveServices` and `Microsoft.App` registered. Decide first how staff use the agents (Teams/Copilot, web app or portal): the Foundry network mode is fixed when the account is created.

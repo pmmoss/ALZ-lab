@@ -1,39 +1,37 @@
 ---
-# CLIENT bootstrap inputs (ALZ accelerator, Bicep + GitHub). Pinned: ALZ module 7.1.5,
-# bootstrap modules v7.3.2, Bicep starter v2.5.0 (latest on 2026-11-30; plan-stage run checked in lab).
-# Copy to inputs.local.yaml (git-ignored) and fill from docs/bootstrap-workbook.xlsx, sheet "Inputs".
-# Never commit real values.
+# Bootstrap inputs (ALZ accelerator, Bicep + GitHub). Pinned: ALZ module 7.1.5,
+# bootstrap modules v7.3.2, Bicep starter v2.5.0. See docs/bootstrap-runbook.md.
+# Copy to inputs.local.yaml (git-ignored) and fill in. Never commit real values.
 
-bootstrap_location: "eastus2"                       # checklist 4.1
+bootstrap_location: "eastus2"
 
-root_parent_management_group_id: ""                # Tenant Root Group; intermediate root created under it
+root_parent_management_group_id: ""                # Tenant Root Group; "alz" is created under it
 
 subscription_ids:
-  management: "<management-subscription-id>"        # checklist 2.1
-  identity: "<management-subscription-id>"          # D3: reuse Management
-  connectivity: "<connectivity-subscription-id>"    # checklist 2.1
-  security: "<management-subscription-id>"          # D3: reuse Management
+  management: "<management-subscription-id>"        # "Management + Security"
+  identity: "<identity-subscription-id>"            # "Identity"
+  connectivity: "<connectivity-subscription-id>"    # "Connectivity" (empty in Phase 1)
+  security: "<management-subscription-id>"          # same as management
 
 bootstrap_subscription_id: "<management-subscription-id>"
 
-service_name: "<prefix>"                            # checklist 4.11, e.g. alz
+service_name: "<prefix>"                            # FDE's short prefix, e.g. fde
 environment_name: "mgmt"
 postfix_number: 1
 
-use_self_hosted_runners: false                      # D2: GitHub-hosted
+use_self_hosted_runners: false                      # GitHub-hosted
 use_private_networking: false
 
 github_personal_access_token: ""                    # never here: TF_VAR_github_personal_access_token
-github_organization_name: "<client-github-org>"     # checklist 3.1
-# github_organization_domain_name: "<name>.ghe.com" # only if checklist 3.2 says ghe.com
-apply_approvers: ["<github-username-1>", "<github-username-2>"]   # checklist 3.5 (usernames, not emails)
-# apply_approval_team_creation_enabled: true        # default; we are org owner on the day (3.3)
+github_organization_name: "<fde-github-org>"        # the org, not the enterprise
+# github_organization_domain_name: "<name>.ghe.com" # only if FDE is on ghe.com
+apply_approvers: ["<fde-github-username-1>", "<fde-github-username-2>"]   # FDE staff, usernames not emails
 
-# D1: Microsoft default (Landing Zone Management Owner at "/" for plan/apply identities).
-# Client approved in checklist 1.3. Set false only after the lab test in lab/d1 passes.
+# Landing Zone Management Owner at "/" for the plan/apply identities (Microsoft's default).
+# true only with FDE's written yes; false is untested (runbook A).
 bicep_tenant_role_assignment_enabled: true
 
-# Basic Inputs (do not modify)
+# Do not modify
 iac_type: "bicep"
 bootstrap_module_name: "alz_github"
 starter_module_name: "platform_landing_zone"

@@ -1,21 +1,13 @@
-# Secrets and local state
+# Real values and local state
 .env
 *.local.*
 *.secrets.*
+**/.out/
 
-# Terraform (Cloudflare config)
-.terraform/
-*.tfstate
-*.tfstate.*
-*.tfvars
-!*.example.tfvars
-.terraform.lock.hcl.bak
+# ALZ accelerator local runs (context cache holds subscription IDs)
+accelerator/
+**/output/.cache/
 
-# OS
+# OS / Office
 .DS_Store
 ~$*.docx
-
-# Lab check snapshots (contain IDs)
-lab/**/.out/
-# Bootstrap output (Terraform state, plan logs)
-bootstrap/**/.out/
