@@ -1,4 +1,6 @@
 # Client to-do
+https://github.com/enterprises/factory-direct-enterprises
+
 
 You run the setup. We prepare the files and sit on the screen share. We do not need a Global Administrator role, and we do not need a standing admin role in Azure.
 
