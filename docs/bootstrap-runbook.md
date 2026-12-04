@@ -47,7 +47,45 @@ Keep a timed access log (every grant and removal) in the hand-off note.
 
 ## B. Setup day
 
-Follow [`CLIENT-TODO.md`](../CLIENT-TODO.md) top to bottom on his machine. He elevates his own Global Admin, gives **himself** Owner, creates the GitHub token, and runs `Deploy-Accelerator`. We do not receive a role.
+Share [`CLIENT-TODO.md`](../CLIENT-TODO.md) only. Dictate the blocks below on his PC. We get no role. "Management group not found" means he signed in before step 1: `az logout`, then `az login` again. He does not create a group.
+
+**1. After he sets Access management = Yes.** Tenant ID is Entra ID → Overview.
+
+```powershell
+az logout
+az login --tenant <tenant-id>
+az account management-group list -o table
+```
+
+The table must show Tenant Root Group (name = tenant ID). Then Owner for him only:
+
+```powershell
+$me = az ad signed-in-user show --query id -o tsv
+$tenant = az account show --query tenantId -o tsv
+az role assignment create --assignee-object-id $me --assignee-principal-type User --role Owner --scope "/providers/Microsoft.Management/managementGroups/$tenant"
+foreach ($id in @(
+  "<management-subscription-id>",
+  "<identity-subscription-id>",
+  "<connectivity-subscription-id>",
+  "<prd-foundry-subscription-id>",
+  "<sandbox-subscription-id>"
+)) {
+  az role assignment create --assignee-object-id $me --assignee-principal-type User --role Owner --scope "/subscriptions/$id"
+}
+az logout
+az login --tenant $tenant
+```
+
+**2. Token.** Fine-grained, resource owner = his org, expiry tomorrow, all repos. Repository Read and write: Actions, Administration, Contents, Environments, Secrets, Variables, Workflows. Organization: Members Read and write. He pauses the share, then:
+
+```powershell
+cd <folder>\bootstrap\client
+az account set --subscription "<management-subscription-id>"
+$env:TF_VAR_github_personal_access_token = Read-Host "GitHub token" -MaskInput
+Deploy-Accelerator -inputs .\inputs.local.yaml, .\platform-landing-zone.local.yaml -output .\.out\bootstrap-output -bootstrap_module_version v7.3.2 -starter_module_version v2.5.0
+```
+
+He keeps `.out`. Then he sets Access management = No and deletes the token.
 
 While the plan is on his screen, before he types yes:
 
