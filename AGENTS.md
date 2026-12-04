@@ -5,7 +5,7 @@ We (Techin Consulting, CSP) bootstrap FDE's Azure landing zone with Microsoft's 
 ## Decisions
 
 - Phase 1 = GitHub repos and pipeline, management groups, audit-only policy, logging with Sentinel, subscriptions placed. **No networking** (`network_type: "none"`) **and no Foundry.** FDE adds the hub, then Foundry, later by PR (runbook F). Never re-run the bootstrap to change this.
-- We run the bootstrap with time-boxed access (User Access Administrator at `/`, Owner on the Tenant Root Group and subscriptions), removed within 10 business days. No GDAP, no Entra roles.
+- FDE's Global Admin runs the bootstrap on his own PC during a screen share (`CLIENT-TODO.md`). We get no guest account, no Azure role, and no GitHub role. He elevates "Access management for Azure resources" for himself, then turns it off. No GDAP, no Entra roles for us.
 - One region: East US 2. GitHub-hosted runners. Pinned: ALZ module 7.1.5, bootstrap modules v7.3.2, starter v2.5.0.
 - Fabric stays at the Tenant Root Group. Never placed, never touched.
 

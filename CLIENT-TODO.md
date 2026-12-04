@@ -1,94 +1,149 @@
-# Factory Direct Enterprises: what we need from you
+# Setup call
 
-**Updated:** 2026-12-03
+**You do every step on your PC. We watch on the screen share. We do not get an Azure account, a guest invite, or a GitHub role.**
 
-We set up the base of your Azure environment: the structure your subscriptions sit in, report-only rules, logging and security monitoring, and GitHub automation that deploys every future change. The network and the AI agents come after that, as normal GitHub changes, when you're ready.
+Today creates the folder structure for your subscriptions, report-only rules, logging, and two GitHub repos that deploy later changes. No network and no AI agents today.
 
-Your part is a few answers, about 15 minutes from your Global Administrator, and two or more people who approve production changes in GitHub. You don't install anything.
+Use a normal PC. Azure Cloud Shell will not work. You need to be a **Global Administrator** and an **owner of the GitHub organization**.
 
-Our access is temporary. We need it only for setup day, and we remove it afterwards. You will see that it's gone.
+## Before you share your screen
 
-## 1. Confirm before the call
+- [ ] This table is right. Fabric is not in it. Leave Fabric where it is. Do not create any management groups.
 
-**Subscriptions.** We can see these. Please confirm how each one is used:
-
-| Subscription | What we plan to do with it |
+| Subscription | Today |
 | --- | --- |
-| Management + Security | Logging, security monitoring, and the setup's own resources |
-| Identity | Placed in the structure, left empty for now |
-| Connectivity | Placed in the structure, left empty for now. The network is added later (see below) |
-| PRD-Foundry | Placed under the production (Corp) group, left empty. Your AI agents go here later |
-| Sandbox | Placed under the Sandbox group, for experiments |
-| Dev-Foundry, QA-Foundry | Not used in this phase. Tell us if you want them kept or cancelled |
+| Management + Security | Logging and the setup's own resources |
+| Identity | Put in the structure, left empty |
+| Connectivity | Put in the structure, left empty |
+| PRD-Foundry | Put under Corp, left empty |
+| Sandbox | Put under Sandbox, left empty |
+| Dev-Foundry, QA-Foundry | Leave them where they are |
 
-- [ ] The table above is right.
-- [ ] **Fabric:** which subscription is it? It isn't in the list we can see. We leave it exactly where it is.
-- [ ] **Management groups:** don't create any. The setup creates them, and an existing one with the same name stops it.
+- [ ] GitHub **organization** name (the name in the org URL, not the enterprise name `factory-direct-enterprises`).
+- [ ] GitHub usernames of **two or more of your staff** who will approve production changes.
+- [ ] A short name prefix, such as `fde`.
+- [ ] Email address for security alerts.
+- [ ] Yes or no: may the two deployment identities keep the role "Landing Zone Management Owner" at the top of Azure? **Yes** is Microsoft's default.
 
-**GitHub.**
+Have this folder open: `bootstrap\client`. It contains `inputs.local.yaml` and `platform-landing-zone.local.yaml`.
 
-- [ ] The **organization** name. This is the org inside your `factory-direct-enterprises` enterprise, not the enterprise name itself.
-- [ ] Is it on github.com, or on a `<name>.ghe.com` address?
-- [ ] The **GitHub usernames of two or more of your own staff** who approve production changes. They should be your people, not ours.
+In `inputs.local.yaml` set `service_name` to the prefix, `github_organization_name` to the org name, and `apply_approvers` to those usernames. Leave `github_personal_access_token` empty.
 
-**Short answers.**
+## 1. Install the tools (once)
 
-- [ ] The automation gets two Azure identities with no passwords. One can only preview changes; the other deploys after your approvers say yes. **Yes or no:** may they keep the role "Landing Zone Management Owner" at the top of Azure? Yes is Microsoft's default. No limits them to the landing-zone part of Azure.
-- [ ] Who gets security alerts and budget alerts (email addresses).
-- [ ] A short prefix for resource names, such as `fde`.
+In PowerShell:
 
-## 2. On the call (about 15 minutes)
+```powershell
+winget install --id Microsoft.PowerShell -e
+winget install --id Microsoft.AzureCLI -e
+```
 
-You need **a Global Administrator** and **an owner of the GitHub organization**.
+Close that window, open **PowerShell 7** (`pwsh`), then:
 
-Global Administrator:
+```powershell
+Install-PSResource -Name ALZ -Version 7.1.5 -TrustRepository
+Install-PSResource -Name Az.Resources -TrustRepository
+pwsh -v
+az version
+```
 
-- [ ] Invite our engineers as guests and add them to one group, for example `Azure platform partner engineers`. Check that your sign-in rules let them in.
-- [ ] Entra ID → Properties → **Access management for Azure resources** = Yes.
-- [ ] Give that group **User Access Administrator** at the top of Azure. We send the one-line command.
-- [ ] Set **Access management for Azure resources** back to No.
+## 2. Turn on your own Azure access
 
-GitHub organization owner:
+Entra admin center → **Entra ID** → **Properties** → **Access management for Azure resources** = **Yes** → Save.
 
-- [ ] Make one of our engineers an organization owner for the day.
-- [ ] If your organization approves access tokens, approve ours when we ask.
+This gives **your** Global Admin account permission at the top of Azure. It does not give us anything.
 
-We then run the setup while you watch. Before anything is created, we show you the list of what it will create, and confirm that nothing touches Fabric.
+Wait one minute, then sign in fresh. An old sign-in cannot see the top group, and Azure reports that as "management group not found".
 
-## 3. After setup day
+```powershell
+az logout
+az login --tenant <tenant-id>
+az account show --query "{user:user.name, tenant:tenantId}" -o json
+az account management-group list -o table
+```
 
-- [ ] We remove our temporary access. Your Global Administrator checks that only your own admins have access at the top of Azure, plus the two automation identities if you said yes above.
-- [ ] Reduce our GitHub role from owner to Write on the two repositories the setup creates.
-- [ ] Your Global Administrator or Security Administrator spends 10 minutes sending Entra sign-in and audit logs to the new security workspace. We send the steps. We can't do it ourselves because we don't hold any Entra admin role.
+Tenant ID is on **Entra ID → Overview**. The table must include a group whose name is that tenant ID (display name **Tenant Root Group**). If it does not, stop and sign in again. Do not create a group to fix it.
 
-## 4. Later: network, then AI agents
+## 3. Give your account Owner for the setup
 
-Not part of this setup. When you're ready, in this order, each as a GitHub change:
+Still your account, not ours.
 
-1. **The network.** A private hub in the Connectivity subscription. Before it, decide: an IP range that your office and VPN networks don't use (not `172.30.0.0/16` or `172.31.0.0/16`), and whether anything in Azure must reach your office.
-2. **The AI agents** in PRD-Foundry, connected to that hub. Before it, decide how staff will use them: Teams or Microsoft 365 Copilot, a web app, or the Foundry portal. That choice is fixed when the AI account is created.
+```powershell
+$me = az ad signed-in-user show --query id -o tsv
+$tenant = az account show --query tenantId -o tsv
+az role assignment create --assignee-object-id $me --assignee-principal-type User --role Owner --scope "/providers/Microsoft.Management/managementGroups/$tenant"
+```
 
-We leave you written steps for both.
+Then Owner on each subscription. Use the IDs already in `inputs.local.yaml` for Management, Identity, and Connectivity. Copy PRD-Foundry and Sandbox from **Subscriptions** in the portal.
 
-## How changes work after setup
+```powershell
+foreach ($id in @(
+  "<management-subscription-id>",
+  "<identity-subscription-id>",
+  "<connectivity-subscription-id>",
+  "<prd-foundry-subscription-id>",
+  "<sandbox-subscription-id>"
+)) {
+  az role assignment create --assignee-object-id $me --assignee-principal-type User --role Owner --scope "/subscriptions/$id"
+}
+```
 
-Nobody needs admin access at the top of Azure again. Every change goes through your GitHub:
+Sign in again so those roles are on the token:
 
-1. Someone proposes a change. The automation previews exactly what it would create or change.
-2. Your approvers approve it. Nothing reaches production without that.
-3. The automation applies it.
+```powershell
+az logout
+az login --tenant $tenant
+az account management-group list -o table
+```
 
-Where things go:
+## 4. GitHub token
 
-- Logging and security monitoring: Management + Security. The shared network, when you need it: Connectivity.
-- Private production agents, when you add them: PRD-Foundry. Later internal services of the same kind go there too, or in their own subscription if they need their own boundary.
-- Public websites: a later phase, behind Cloudflare.
-- Fabric: stays where it is.
+You create it. Pause the screen share while it is on screen. Do not email it or put it in the yaml file.
 
-**The first setup has no network.** It creates the structure, the rules (report-only to start), logging and security monitoring, and the GitHub automation. That keeps the monthly cost down. The shared network (a private hub, and a firewall if needed) is added later as a normal GitHub change, with the same preview and approval. The same goes for an office VPN, another region or a new network. Make them in GitHub, not in the Azure portal. A change made only in the portal is put back the next time the automation runs.
+GitHub → **Settings** → **Developer settings** → **Personal access tokens** → **Fine-grained tokens** → **Generate new token**.
 
-A few choices are hard to undo, so settle them before making those changes:
+- Resource owner: your GitHub **organization**
+- Expiration: tomorrow
+- Repository access: **All repositories**
+- Repository permissions, **Read and write**: Actions, Administration, Contents, Environments, Secrets, Variables, Workflows
+- Organization permissions: **Members: Read and write**
 
-- The Foundry network setup is fixed when the production AI account is created.
-- Moving the firewall to a higher tier can mean rebuilding it.
-- New address ranges must not overlap your office or VPN networks.
+If the org asks to approve the token, approve it now.
+
+## 5. Run the setup
+
+```powershell
+cd <folder>\bootstrap\client
+az account set --subscription "<management-subscription-id>"
+$env:TF_VAR_github_personal_access_token = Read-Host "GitHub token" -MaskInput
+Deploy-Accelerator -inputs .\inputs.local.yaml, .\platform-landing-zone.local.yaml -output .\.out\bootstrap-output -bootstrap_module_version v7.3.2 -starter_module_version v2.5.0
+```
+
+It downloads Terraform and shows a plan. **Do not type yes yet.** Together we check:
+
+- Two identities, named plan and apply. No app registrations.
+- Subscriptions placed: Management, Identity, Connectivity only. Not Fabric, not the Foundry subscriptions, not Sandbox.
+- Two GitHub repos in your org, and one approvers team with your usernames.
+- No container instances, container registry, virtual network, or NAT gateway.
+- Nothing destroyed.
+- Role at the top of Azure: two assignments if you answered yes above, none if you answered no.
+
+Anything else: type **no**. We fix the file and run it again.
+
+If it matches, type **yes**. Keep the `.out` folder. It is the record of what was created. Do not commit it or email it.
+
+## 6. Turn your extra access off
+
+Entra ID → **Properties** → **Access management for Azure resources** = **No** → Save.
+
+In GitHub, delete the token you just created (or leave it to expire tomorrow).
+
+Check the top of Azure. This list should be your own admins only, plus the two deployment identities if you answered yes:
+
+```powershell
+az role assignment list --scope "/" --query "[?scope=='/'].{role:roleDefinitionName, principal:principalName}" -o table
+```
+
+## Not this call
+
+The first deploy from GitHub still needs a few cheaper settings changed (one region, 90-day logs, rules in report-only mode). We do that next, in the repo this setup just created, with your approvers. The network and the AI agents come after that, as GitHub changes. Do not build them in the portal.

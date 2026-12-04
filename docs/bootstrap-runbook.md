@@ -33,16 +33,8 @@ Plus, in FDE's GitHub org: repos `<prefix>-mgmt` (Bicep) and `<prefix>-mgmt-temp
 - [ ] `CLIENT-TODO.md` section 1 answered: GitHub org name, 2+ FDE approver usernames, Fabric subscription, prefix, alert emails, and the **yes/no on Landing Zone Management Owner at `/`**.
   - Yes → `bicep_tenant_role_assignment_enabled: true` (Microsoft's default).
   - No → `false`. Untested: expect a possible failure on the int-root stack or the subscription placements, and be ready to fall back to `true` with FDE's agreement.
-- [ ] Screen share booked with FDE's Global Admin and GitHub org owner (15 minutes).
-- [ ] Workstation (not Cloud Shell, no proxy):
-
-  ```bash
-  pwsh -v                       # 7.4+
-  az version                    # azure-cli 2.75.0+
-  pwsh -c "Install-PSResource -Name ALZ -Version 7.1.5; Install-PSResource -Name Az.Resources"
-  ```
-
-- [ ] Input files built and checked:
+- [ ] Screen share booked. He is the Global Admin and a GitHub org owner. **We are not invited into Azure or GitHub.** He follows [`CLIENT-TODO.md`](../CLIENT-TODO.md) on his PC. "Management group not found" means his sign-in is older than the elevate step: he runs `az logout` and `az login` again. He does not create a group to fix it.
+- [ ] Input files built and checked, then sent to him (no token in the file):
 
   ```bash
   cd bootstrap/client
@@ -55,82 +47,21 @@ Keep a timed access log (every grant and removal) in the hand-off note.
 
 ## B. Setup day
 
-### B1. Global Admin (FDE does it, we guide)
+Follow [`CLIENT-TODO.md`](../CLIENT-TODO.md) top to bottom on his machine. He elevates his own Global Admin, gives **himself** Owner, creates the GitHub token, and runs `Deploy-Accelerator`. We do not receive a role.
 
-1. Invite our engineers as guests, add them to one group, check Conditional Access lets them in.
-2. Entra ID → Properties → "Access management for Azure resources" = **Yes** → Save, then:
-
-   ```bash
-   az login --tenant <client-tenant-id>
-   az role assignment create --assignee-object-id <guest-group-object-id> --assignee-principal-type Group --role "User Access Administrator" --scope "/"
-   ```
-
-3. "Access management for Azure resources" back to **No** → Save.
-
-### B2. Our guest: bootstrap roles
-
-```bash
-az logout; az login --tenant <client-tenant-id>          # guest account
-TRG="/providers/Microsoft.Management/managementGroups/<client-tenant-id>"
-G=<guest-group-object-id>
-az role assignment create --assignee-object-id $G --assignee-principal-type Group --role Owner --scope "$TRG"
-for S in <management-subscription-id> <identity-subscription-id> <connectivity-subscription-id> <prd-foundry-subscription-id> <sandbox-subscription-id>; do
-  az role assignment create --assignee-object-id $G --assignee-principal-type Group --role Owner --scope "/subscriptions/$S"
-done
-```
-
-Sign out and back in.
-
-### B3. Read-only tenant check
-
-```bash
-az policy assignment list --scope "$TRG" --query "[?scope=='$TRG'].{name:displayName, enforcement:enforcementMode}" -o table
-az role assignment list --scope "/" --query "[?scope=='/'].{role:roleDefinitionName, principal:principalName}" -o table
-az account management-group list -o table
-az policy assignment list --subscription <fabric-subscription-id> -o table
-az account management-group hierarchy-settings list --name <client-tenant-id> -o json
-```
-
-Microsoft's mandatory-MFA policies at root are fine. **Stop** on any other Deny or DeployIfNotExists at root, an existing `alz` management group, or anything unexpected on Fabric.
-
-### B4. GitHub token (FDE org, as org owner)
-
-Fine-grained token: resource owner = FDE org, expiry = tomorrow, all repositories. Repository **Read and write**: Actions, Administration, Contents, Environments, Secrets, Variables, Workflows. Organization: **Members: Read and write**. If the org requires approval, the owner approves it now. **Never paste it anywhere but the prompt in B5.**
-
-### B5. Run the bootstrap
-
-```bash
-cd bootstrap/client
-az account set --subscription <management-subscription-id>
-read -rs "?GitHub token: " TF_VAR_github_personal_access_token && export TF_VAR_github_personal_access_token && echo
-pwsh -NoProfile -c "Deploy-Accelerator -inputs ./inputs.local.yaml, ./platform-landing-zone.local.yaml -output ./.out/bootstrap-output -bootstrap_module_version v7.3.2 -starter_module_version v2.5.0"
-```
-
-Keep `bootstrap/client/.out/`: it holds the bootstrap's Terraform state (E4).
-
-### B6. Read the plan with FDE before typing "yes"
+While the plan is on his screen, before he types yes:
 
 | Look for | Expected |
 |---|---|
-| `azurerm_role_assignment.alz_tenant` | 2 at `/` if FDE said yes; 0 if no |
+| `azurerm_role_assignment.alz_tenant` | 2 at `/` if he said yes; 0 if no |
 | `azurerm_user_assigned_identity` | 2 (`plan`, `apply`); no app registrations |
-| `azapi_resource.subscription_placement` | Management, Identity, Connectivity only. Never Fabric, the Foundry subs or Sandbox |
-| `github_repository` | 2 in FDE's org |
-| `github_team` | 1 approvers team with FDE's usernames |
+| `azapi_resource.subscription_placement` | Management, Identity, Connectivity only. Never Fabric, the Foundry subs, or Sandbox |
+| `github_repository` | 2 in his org |
+| `github_team` | 1 approvers team with his staff's usernames |
 | Container instances, registry, VNet, NAT | None |
 | "to destroy" | 0 |
 
-Anything else → "no", fix the inputs, re-run.
-
-### B7. Apply and verify
-
-```bash
-az identity list --resource-group rg-<prefix>-mgmt-identity-eastus2-1 --subscription <management-subscription-id> -o table
-az account management-group show -n alz -e -r -o table
-az role assignment list --scope "/" --query "[?scope=='/'].{role:roleDefinitionName, principal:principalName}" -o table
-```
-
-In GitHub: two repos, approvers team, `plan` and `apply` environments, with the team as required reviewer on `apply`.
+**Stop** if there is any Deny or DeployIfNotExists at the Tenant Root Group other than Microsoft's mandatory MFA policies, an existing `alz` management group, or anything unexpected on Fabric. He keeps `.out`. After apply, GitHub shows two repos, the approvers team, and `plan` / `apply` environments, with that team required on `apply`.
 
 ## C. First deploy: trim the starter
 
@@ -164,14 +95,12 @@ Then: PR → CI what-if (paste the summary into the PR) → FDE reviews and merg
 1. Dev-Foundry and QA-Foundry: leave at the Tenant Root Group unless FDE asks otherwise.
 2. FDE's Global or Security Admin sends Entra sign-in and audit logs to the workspace. Set 1-year retention on SigninLogs, AuditLogs, AzureActivity, SecurityAlert, SecurityIncident.
 
-## E. Close the window (within 10 business days of B1)
+## E. Close the window (end of the call)
 
-1. Remove the guest group's Owner on the Tenant Root Group and subscriptions, and its User Access Administrator at `/`.
-2. Give the group Reader on `alz` (FDE can remove it).
-3. Revoke the token. FDE's org owner reduces us to Write on the two repos.
-4. Hand `bootstrap/client/.out/` (Terraform state for identities, repos, team) to FDE securely, or agree they re-run the bootstrap if they ever change it.
-5. FDE's Global Admin confirms `az role assignment list --scope "/" --query "[?scope=='/']"` shows only their admins, plus the two pipeline identities if they said yes.
-6. Send FDE the hand-off note: access log, section F below.
+1. He sets **Access management for Azure resources** back to **No**.
+2. He revokes the GitHub token.
+3. He keeps `.out` (Terraform state for the identities, repos, and team). He can re-run the bootstrap later if that state is lost.
+4. He confirms `az role assignment list --scope "/"` shows only his admins, plus the two pipeline identities if he answered yes. We are not on that list.
 
 ## F. Later (FDE): add networking by PR, then Foundry
 
